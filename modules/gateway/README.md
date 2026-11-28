@@ -21,6 +21,7 @@ mise exec -- go run ./cmd --config config service
 | Переменная | Назначение |
 |------------|------------|
 | `GATEWAY_CONFIG` | YAML-файл или каталог; default `config` |
+| `GATEWAY_GENERATED_CONFIG` | Дополнительный YAML-файл маршрутов, создаваемый appreg; обязателен в Compose |
 | `GATEWAY_HTTP_ADDRESS` | адрес proxy listener; default определяется `port` |
 | `GATEWAY_HEALTH_ADDRESS` | адрес health listener; default определяется `healthzPort` |
 

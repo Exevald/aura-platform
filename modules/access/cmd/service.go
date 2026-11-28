@@ -42,20 +42,22 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	if err != nil {
 		return err
 	}
-	svc := app.NewModuleAccessService(accessmysql.NewUnitOfWork(db.unit), eventinfra.NewDispatcherFactory(appID, dispatcher))
+	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
+	svc := app.NewModuleAccessService(accessmysql.NewUnitOfWork(db.unit), dispatcherFactory)
 	groups, groupConnection, err := newUserGroupClient(conf)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, groupConnection.Close()) }()
-	registry, err := newAppRegistryClient(conf)
+	registry, registryConnection, err := newAppRegistryClient(conf)
 	if err != nil {
 		return err
 	}
+	defer func() { err = errors.Join(err, registryConnection.Close()) }()
 	if err = db.xa.Validate(ctx); err != nil {
 		return err
 	}
-	registration := registrationinfra.New(db.xa)
+	registration := registrationinfra.New(db.xa, dispatcherFactory)
 
 	err = connection.Start()
 	if err != nil {

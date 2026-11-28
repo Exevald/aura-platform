@@ -9,14 +9,13 @@ import (
 	api "shortlink/api/server/internalapi"
 )
 
-const managedLinkOwnerID = "84c7d60e-6f3e-4f09-91c2-82774c12fc88"
-
-func NewShortlinkService(client api.ShortlinkServiceClient) port.ShortlinkService {
-	return shortlinkAdapter{client}
+func NewShortlinkService(client api.ShortlinkServiceClient, ownerID string) port.ShortlinkService {
+	return shortlinkAdapter{client, ownerID}
 }
 
 type shortlinkAdapter struct {
-	client api.ShortlinkServiceClient
+	client  api.ShortlinkServiceClient
+	ownerID string
 }
 
 func (s shortlinkAdapter) Ensure(
@@ -27,7 +26,7 @@ func (s shortlinkAdapter) Ensure(
 	r, err := s.client.EnsureLink(
 		ctx,
 		&api.EnsureLinkRequest{
-			OwnerUserId:    managedLinkOwnerID,
+			OwnerUserId:    s.ownerID,
 			IdempotencyKey: id.String(),
 			TargetUrl:      target,
 		})
@@ -45,7 +44,7 @@ func (s shortlinkAdapter) Delete(ctx context.Context, id uuid.UUID) error {
 	_, err := s.client.DeleteOwnedLink(
 		ctx,
 		&api.DeleteOwnedLinkRequest{
-			OwnerUserId:    managedLinkOwnerID,
+			OwnerUserId:    s.ownerID,
 			IdempotencyKey: id.String(),
 		})
 	return err

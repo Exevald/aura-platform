@@ -34,11 +34,26 @@ func (h *Handler) GrantModuleAccess(ctx context.Context, r *accessinternalapi.Gr
 
 func (h *Handler) PrepareModuleAccessRegistration(ctx context.Context, r *accessinternalapi.PrepareModuleAccessRegistrationRequest) (*accessinternalapi.RegistrationTransactionResponse, error) {
 	transactionID, transactionErr := uuid.Parse(r.GetTransactionId())
-	userID, moduleID, idsErr := ids(r.GetUserId(), r.GetModuleId())
+	userID, idsErr := uuid.Parse(r.GetUserId())
+	moduleIDs := make([]uuid.UUID, 0, len(r.GetModuleIds()))
+	for _, raw := range r.GetModuleIds() {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "invalid module id")
+		}
+		moduleIDs = append(moduleIDs, id)
+	}
+	if len(moduleIDs) == 0 && r.GetModuleId() != "" {
+		id, err := uuid.Parse(r.GetModuleId())
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "invalid module id")
+		}
+		moduleIDs = append(moduleIDs, id)
+	}
 	if transactionErr != nil || idsErr != nil {
 		return nil, status.Error(codes.InvalidArgument, "invalid registration transaction")
 	}
-	if err := h.registration.Prepare(ctx, transactionID, userID, moduleID); err != nil {
+	if err := h.registration.Prepare(ctx, transactionID, userID, moduleIDs); err != nil {
 		return nil, status.Error(codes.Internal, "prepare registration failed")
 	}
 	return &accessinternalapi.RegistrationTransactionResponse{}, nil

@@ -1,4 +1,15 @@
 services:
+  appreg-gateway-config:
+    image: distributed-programming-appreg:local
+    build:
+      context: ./modules/appreg
+      dockerfile: Dockerfile
+    user: "0:0"
+    command: [ render-gateway-config, --output, /generated/modules.yaml, --base-domain, "${AURA_BASE_DOMAIN:-aura-platform.test}" ]
+    environment:
+      APPREG_CATALOGUE_PATH: /config/apps.yaml
+    volumes:
+      - gateway-generated-config:/generated
   appreg-service:
     image: distributed-programming-appreg:local
     build:
@@ -19,7 +30,7 @@ services:
 
   appreg-message-handler:
     image: distributed-programming-appreg:local
-    command: [message-handler]
+    command: [ message-handler ]
     environment:
       APPREG_MYSQL_ADDRESS: mysql:3306
       APPREG_AMQP_URL: amqp://local:local@rabbitmq:5672/
@@ -33,3 +44,5 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+volumes:
+  gateway-generated-config:

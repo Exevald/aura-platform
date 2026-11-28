@@ -1,0 +1,6 @@
+kind: gateway/service/v1
+name: frontend
+weight: -100
+routes:
+  - pattern: '^/.*$'
+    target: '$(FRONTEND_UPSTREAM:-frontend:80)'

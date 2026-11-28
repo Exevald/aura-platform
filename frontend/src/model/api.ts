@@ -40,7 +40,7 @@ export type UserGroup = {
     createdAt: string;
     updatedAt: string
 }
-export type ProductModule = { id: string; code: 'editor' | 'shortlink' | 'publication' | 'calendar' | 'planner'; name: string }
+export type ProductModule = { id: string; code: string; name: string; frontendRoute: string }
 export type GroupModuleAccess = { groupID: string; moduleIDs: string[] }
 export type ShortLink = { id: string; code: string; targetURL: string; shortPath: string; createdAt: string }
 export type Publication = { id: string; documentID: string; workspaceID: string; status: string; title: string; shortPath: string; failure: string; sourceVersion: number; deliveryStatus: string }

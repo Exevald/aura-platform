@@ -2,9 +2,8 @@ package client
 
 import (
 	"access/internal/access/app"
-	api "appreg/api/server/publicapi"
+	api "appreg/api/server/internalapi"
 	"context"
-	"errors"
 	"time"
 	"uuid"
 )
@@ -14,31 +13,28 @@ type AppRegistry interface {
 }
 
 type appRegistry struct {
-	client  *api.ClientWithResponses
+	client  api.AppregServiceClient
 	timeout time.Duration
 }
 
-func NewAppRegistry(c *api.ClientWithResponses, t time.Duration) AppRegistry {
+func NewAppRegistry(c api.AppregServiceClient, t time.Duration) AppRegistry {
 	return &appRegistry{c, t}
 }
 
 func (c *appRegistry) List(ctx context.Context) ([]app.Module, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
-	response, e := c.client.ListAppsWithResponse(ctx)
-	if e != nil {
-		return nil, e
+	response, err := c.client.ListApps(ctx, &api.ListAppsRequest{})
+	if err != nil {
+		return nil, err
 	}
-	if response.JSON200 == nil {
-		return nil, errors.New("app registry unavailable")
-	}
-	out := make([]app.Module, 0, len(*response.JSON200))
-	for _, v := range *response.JSON200 {
-		id, err := uuid.Parse(v.Id.String())
+	out := make([]app.Module, 0, len(response.Apps))
+	for _, v := range response.Apps {
+		id, err := uuid.Parse(v.Id)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, app.Module{ID: id, Code: v.Code, Name: v.Name})
+		out = append(out, app.Module{ID: id, Code: v.Code, Name: v.Name, FrontendRoute: v.FrontendRoute})
 	}
 	return out, nil
 }

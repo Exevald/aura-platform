@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -16,8 +17,6 @@ import (
 	usergroupapi "usergroup/api/server/publicapi"
 )
 
-const editorModuleID = "b8547c76-51fd-4f7c-9c68-8f30c84f61cb"
-
 type groupModuleScenario struct {
 	t         *testing.T
 	ctx       context.Context
@@ -28,7 +27,7 @@ type groupModuleScenario struct {
 
 func TestGroupModuleAccessFollowsMembershipAndRevocation(t *testing.T) {
 	s := &groupModuleScenario{
-		t: t, ctx: env.Bind(t), owner: uuid.New(), workspace: uuid.New(), module: uuid.MustParse(editorModuleID),
+		t: t, ctx: env.Bind(t), owner: uuid.New(), workspace: uuid.New(), module: registryModuleID(t, "editor"),
 	}
 	first := s.registerMember("e2e-group-first")
 	second := s.registerMember("e2e-group-second")
@@ -39,6 +38,26 @@ func TestGroupModuleAccessFollowsMembershipAndRevocation(t *testing.T) {
 	s.verifyMembershipChanges(group, first, second)
 	s.verifyIndependentGroupSource(group, otherGroup, second)
 	s.verifyGroupDeletionAndAuthorization(group, otherGroup, first, second)
+}
+
+func registryModuleID(t *testing.T, code string) uuid.UUID {
+	t.Helper()
+	response, err := http.Get(deps.registryURL + "/api/apps/v1/apps")
+	require.NoError(t, err)
+	defer response.Body.Close()
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	var apps []struct {
+		ID   uuid.UUID `json:"id"`
+		Code string    `json:"code"`
+	}
+	require.NoError(t, json.NewDecoder(response.Body).Decode(&apps))
+	for _, app := range apps {
+		if app.Code == code {
+			return app.ID
+		}
+	}
+	t.Fatalf("module %s missing from appreg", code)
+	return uuid.Nil()
 }
 
 func (s *groupModuleScenario) verifyInitialGrant(group, first uuid.UUID) {
@@ -86,7 +105,10 @@ func (s *groupModuleScenario) registerMember(name string) uuid.UUID {
 	require.Equal(s.t, http.StatusCreated, response.StatusCode())
 	require.NotNil(s.t, response.JSON201)
 	requireEventTypesOnce(s.t, "UserCreated", "UserRegistered", "SessionCreated")
-	return uuid.UUID(response.JSON201.UserID)
+	id := uuid.UUID(response.JSON201.UserID)
+	_, err = deps.dbs[accessModule].ExecContext(s.ctx, "DELETE FROM module_access WHERE user_id = ? AND module_id = ? AND source_id = 'registration'", id[:], s.module[:])
+	require.NoError(s.t, err)
+	return id
 }
 
 func (s *groupModuleScenario) createGroup(name string) uuid.UUID {

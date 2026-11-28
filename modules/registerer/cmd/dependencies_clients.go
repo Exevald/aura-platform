@@ -2,12 +2,12 @@ package main
 
 import (
 	"errors"
-	"uuid"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
 	accessinternalapi "access/api/server/internalapi"
+	appreginternalapi "appreg/api/server/internalapi"
 	authinternalapi "auth/api/server/internalapi"
 	"registerer/internal/registerer/app"
 	"registerer/internal/registerer/config"
@@ -23,6 +23,7 @@ type serviceClients struct {
 	sessions    app.SessionAdapter
 	workspaces  app.WorkspaceAdapter
 	access      app.AccessAdapter
+	registry    app.Registry
 	connections []*grpc.ClientConn
 }
 
@@ -35,7 +36,7 @@ func (c *serviceClients) Close() error {
 }
 
 func newServiceClients(conf config.Env) (*serviceClients, error) {
-	addresses := []string{conf.Dependencies.AuthAddress, conf.Dependencies.UserAddress, conf.Dependencies.SessionAddress, conf.Dependencies.WorkspaceAddress, conf.Dependencies.AccessAddress}
+	addresses := []string{conf.Dependencies.AuthAddress, conf.Dependencies.UserAddress, conf.Dependencies.SessionAddress, conf.Dependencies.WorkspaceAddress, conf.Dependencies.AccessAddress, conf.Dependencies.AppRegAddress}
 	connections := make([]*grpc.ClientConn, 0, len(addresses))
 	for _, address := range addresses {
 		connection, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -52,7 +53,8 @@ func newServiceClients(conf config.Env) (*serviceClients, error) {
 		users:       clientinfra.NewUser(userinternalapi.NewUserServiceClient(connections[1]), conf.Dependencies.Timeout),
 		sessions:    clientinfra.NewSession(sessioninternalapi.NewSessionServiceClient(connections[2]), conf.Dependencies.Timeout),
 		workspaces:  clientinfra.NewWorkspace(workspaceinternalapi.NewWorkspaceServiceClient(connections[3]), conf.Dependencies.Timeout),
-		access:      clientinfra.NewAccess(accessinternalapi.NewModuleAccessServiceClient(connections[4]), conf.Dependencies.Timeout, uuid.MustParse(conf.Dependencies.DefaultModuleID)),
+		access:      clientinfra.NewAccess(accessinternalapi.NewModuleAccessServiceClient(connections[4]), conf.Dependencies.Timeout),
+		registry:    clientinfra.NewAppRegistry(appreginternalapi.NewAppregServiceClient(connections[5]), conf.Dependencies.Timeout),
 		connections: connections,
 	}, nil
 }

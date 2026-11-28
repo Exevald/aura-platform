@@ -37,6 +37,7 @@ const (
 
 const (
 	accessModule     = "access"
+	appregModule     = "appreg"
 	authModule       = "auth"
 	registererModule = "registerer"
 	rabbitmqName     = "rabbitmq"
@@ -56,12 +57,13 @@ var (
 	accessProxy        = &accessRegistrationProxy{prepareGate: prepareFanOutGate, commitGate: commitFanOutGate, rollbackGate: rollbackFanOutGate}
 	sessions           = &sessionProxy{}
 	deps               struct {
-		client     *registererapi.ClientWithResponses
-		access     *accesspublicapi.ClientWithResponses
-		groups     *usergroupapi.ClientWithResponses
-		accessGRPC accessapi.ModuleAccessServiceClient
-		dbs        map[string]*sql.DB
-		events     <-chan rabbit.Delivery
+		client      *registererapi.ClientWithResponses
+		access      *accesspublicapi.ClientWithResponses
+		groups      *usergroupapi.ClientWithResponses
+		registryURL string
+		accessGRPC  accessapi.ModuleAccessServiceClient
+		dbs         map[string]*sql.DB
+		events      <-chan rabbit.Delivery
 	}
 	registererServiceContainer testcontainers.Container
 )
@@ -105,10 +107,20 @@ func infrastructureSpecs() []integrationtests.ContainerSpec {
 
 func serviceSpecs() []integrationtests.ContainerSpec {
 	var result []integrationtests.ContainerSpec
+	result = append(result, integrationtests.ContainerSpec{
+		Name: "appreg-service", DependsOn: []string{mysqlName, rabbitmqName},
+		Request: testcontainers.ContainerRequest{Image: "distributed-programming-appreg:e2e", Cmd: []string{serviceCommand}, ExposedPorts: []string{grpcContainerPort, httpContainerPort}},
+		Configure: func(_ context.Context, testEnv *integrationtests.Environment, request *testcontainers.ContainerRequest) error {
+			request.Env = moduleEnvironment(appregModule, testEnv)
+			request.Env["APPREG_CATALOGUE_PATH"] = "/config/apps.yaml"
+			request.WaitingFor = healthWait()
+			return nil
+		},
+	})
 	for _, module := range []string{userModule, accessModule, sessionModule} {
 		dependsOn := []string{mysqlName, rabbitmqName}
 		if module == accessModule {
-			dependsOn = append(dependsOn, "usergroup-service")
+			dependsOn = append(dependsOn, "usergroup-service", "appreg-service")
 		}
 		result = append(result, integrationtests.ContainerSpec{
 			Name: module + "-service", DependsOn: dependsOn,
@@ -117,6 +129,7 @@ func serviceSpecs() []integrationtests.ContainerSpec {
 				request.Env = moduleEnvironment(module, testEnv)
 				if module == accessModule {
 					request.Env["ACCESS_DEPENDENCIES_USERGROUP_ADDRESS"], _ = testEnv.NetworkEndpoint("usergroup-service", grpcContainerPort)
+					request.Env["ACCESS_DEPENDENCIES_APPREG_ADDRESS"], _ = testEnv.NetworkEndpoint("appreg-service", grpcContainerPort)
 				}
 				request.WaitingFor = healthWait()
 				return nil
@@ -193,7 +206,7 @@ func serviceSpecs() []integrationtests.ContainerSpec {
 	})
 	result = append(result, integrationtests.ContainerSpec{
 		Name:      "registerer-service",
-		DependsOn: []string{mysqlName, rabbitmqName, "auth-service", "user-service", "access-service", "session-service", "auth-proxy", "user-proxy", "access-proxy", "session-proxy"},
+		DependsOn: []string{mysqlName, rabbitmqName, "auth-service", "user-service", "access-service", "session-service", "appreg-service", "auth-proxy", "user-proxy", "access-proxy", "session-proxy"},
 		Request: testcontainers.ContainerRequest{
 			Image: "alpine:3.22", Entrypoint: []string{"/registerer-supervisor.sh"}, ExposedPorts: []string{httpContainerPort},
 			Files: []testcontainers.ContainerFile{
@@ -207,6 +220,7 @@ func serviceSpecs() []integrationtests.ContainerSpec {
 			request.Env["REGISTERER_DEPENDENCIES_USER_ADDRESS"], _ = testEnv.NetworkEndpoint("user-proxy")
 			request.Env["REGISTERER_DEPENDENCIES_ACCESS_ADDRESS"], _ = testEnv.NetworkEndpoint("access-proxy")
 			request.Env["REGISTERER_DEPENDENCIES_SESSION_ADDRESS"], _ = testEnv.NetworkEndpoint("session-proxy")
+			request.Env["REGISTERER_DEPENDENCIES_APPREG_ADDRESS"], _ = testEnv.NetworkEndpoint("appreg-service", grpcContainerPort)
 			request.Env["REGISTERER_COOKIE_SECURE"] = "false"
 			request.Env["REGISTERER_RECOVERY_INTERVAL"] = "50ms"
 			request.WaitingFor = healthWait()
@@ -221,7 +235,7 @@ func serviceSpecs() []integrationtests.ContainerSpec {
 }
 
 func moduleEnvironment(module string, testEnv *integrationtests.Environment) map[string]string {
-	prefix := map[string]string{authModule: "AUTH_", registererModule: "REGISTERER_", userModule: "USER_", accessModule: "ACCESS_", sessionModule: "SESSION_", usergroupModule: "USERGROUP_"}[module]
+	prefix := map[string]string{authModule: "AUTH_", registererModule: "REGISTERER_", userModule: "USER_", accessModule: "ACCESS_", sessionModule: "SESSION_", usergroupModule: "USERGROUP_", appregModule: "APPREG_"}[module]
 	databaseAddress, _ := testEnv.NetworkEndpoint(mysqlName, "3306/tcp")
 	brokerAddress, _ := testEnv.NetworkEndpoint(rabbitmqName, "5672/tcp")
 	return map[string]string{
@@ -236,6 +250,11 @@ func healthWait() wait.Strategy {
 }
 
 func setupClients(ctx context.Context, testEnv *integrationtests.Environment) error {
+	registryAddress, err := testEnv.HostEndpoint(ctx, "appreg-service", httpContainerPort)
+	if err != nil {
+		return err
+	}
+	deps.registryURL = "http://" + registryAddress
 	address, err := testEnv.HostEndpoint(ctx, "registerer-service", httpContainerPort)
 	if err != nil {
 		return err

@@ -7,9 +7,8 @@ Product service for user-owned short links.
 - `DELETE /api/shortlink/v1/links/{linkID}` deletes an owned link.
 - `GET /s/{code}` is public and responds with `302 Found` or `404 Not Found`.
 
-The management API is protected by the gateway with module ID
-`d5b2367d-af92-4fa8-bc65-93b41f37a397`; the public redirect route bypasses session
-and module access checks.
+The gateway protects the management API using the module ID from appreg.
+The public redirect route bypasses session and module access checks.
 
 ```shell
 mise run //modules/shortlink:test

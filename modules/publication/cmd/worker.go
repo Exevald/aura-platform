@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 
+	appregistry "appreg/api/client"
+
 	"github.com/urfave/cli/v3"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
@@ -29,6 +31,10 @@ func (a *application) workerCmd() *cli.Command {
 }
 
 func runWorker(ctx context.Context, logger *slog.Logger, conf config.Env) (err error) {
+	ownerID, err := appregistry.FindID(ctx, conf.Dependencies.AppRegAddress, "publication")
+	if err != nil {
+		return err
+	}
 	db, err := openDatabase(ctx, logger, conf)
 	if err != nil {
 		return err
@@ -75,7 +81,7 @@ func runWorker(ctx context.Context, logger *slog.Logger, conf config.Env) (err e
 		AttachmentQueryService: &storage.AttachmentQueries{Client: db.client},
 		FilestorageService:     files,
 		EditorService:          serviceeditor.NewEditorService(editorapi.NewEditorServiceClient(editorConn)),
-		ShortlinkService:       serviceeditor.NewShortlinkService(shortlinkapi.NewShortlinkServiceClient(linkConn)),
+		ShortlinkService:       serviceeditor.NewShortlinkService(shortlinkapi.NewShortlinkServiceClient(linkConn), ownerID),
 		WorkspaceService:       serviceeditor.NewWorkspaceService(workspaceapi.NewWorkspaceServiceClient(workspaceConn)),
 		NotificationService:    serviceeditor.NewNotificationService(notificationapi.NewNotificationServiceClient(notificationConn)),
 		PublicBaseURL:          conf.Dependencies.PublicBaseURL,

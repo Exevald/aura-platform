@@ -16,11 +16,13 @@ run = [
     "mise run //modules/session:build",
     "mise run //modules/auth:build",
 	"mise run //modules/registerer:build",
+    "mise run //modules/appreg:build",
     "docker build --tag distributed-programming-user:e2e ../modules/user",
     "docker build --tag distributed-programming-access:e2e ../modules/access",
     "docker build --tag distributed-programming-usergroup:e2e ../modules/usergroup",
     "docker build --tag distributed-programming-session:e2e ../modules/session",
 	"docker build --tag distributed-programming-auth:e2e ../modules/auth",
+    "docker build --tag distributed-programming-appreg:e2e ../modules/appreg",
 ]
 
 [tasks.integration-tests]
@@ -32,4 +34,4 @@ run = "golangci-lint run"
 
 [tasks.publication-e2e]
 description = "Run the publication lifecycle through a running local gateway"
-run = "AURA_E2E_BASE_URL=${AURA_E2E_BASE_URL:-http://127.0.0.1} go test -v -count=1 ./publication"
+run = "AURA_E2E_BASE_URL=${AURA_E2E_BASE_URL:-http://aura-platform.test} go test -v -count=1 ./publication"

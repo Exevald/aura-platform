@@ -1,16 +1,13 @@
-import {expect, test} from 'vitest'
-import {productForPath, safeReturnURL} from './hosts'
+import {afterEach, expect, test, vi} from 'vitest'
+import {moduleForPath, safeReturnURL, setCatalogue} from './hosts'
 
-test('maps product paths to their local domains', () => {
-    expect(productForPath('/documents/123')).toBe('documents')
-    expect(productForPath('/calendar')).toBe('calendar')
-    expect(productForPath('/planner')).toBe('planner')
-    expect(productForPath('/profile')).toBe('home')
-})
+afterEach(() => { setCatalogue([]); vi.unstubAllGlobals() })
 
-test('SSO return URLs stay on the expected product hosts and port', () => {
-    const port = location.port ? `:${location.port}` : ''
-    expect(safeReturnURL(`http://aura-platform.documents${port}/documents/123`).hostname).toBe('aura-platform.documents')
-    expect(safeReturnURL('http://evil.example/documents').hostname).toBe('aura-platform.home')
-    expect(safeReturnURL('http://aura-platform.documents:9999/documents').hostname).toBe('aura-platform.home')
+test('maps registered routes to module hosts and rejects other return addresses', () => {
+    vi.stubGlobal('location', {hostname: 'aura-platform.test', protocol: 'http:', port: '', href: 'http://aura-platform.test/'})
+    setCatalogue([{id: '1', code: 'editor', name: 'Editor', frontendRoute: '/documents', defaultEnabled: true}])
+    expect(moduleForPath('/documents/123')?.code).toBe('editor')
+    expect(safeReturnURL('http://editor.aura-platform.test/documents/123').hostname).toBe('editor.aura-platform.test')
+    expect(safeReturnURL('http://evil.example/documents').hostname).toBe('aura-platform.test')
+    expect(safeReturnURL('http://unknown.aura-platform.test/documents').hostname).toBe('aura-platform.test')
 })

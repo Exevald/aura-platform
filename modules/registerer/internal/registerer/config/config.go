@@ -66,13 +66,13 @@ type Dependencies struct {
 	SessionAddress   string        `envconfig:"session_address" default:"session-service:8081"`
 	WorkspaceAddress string        `envconfig:"workspace_address" default:"workspace-service:8081"`
 	AccessAddress    string        `envconfig:"access_address" default:"access-service:8081"`
-	DefaultModuleID  string        `envconfig:"default_module_id" default:"b8547c76-51fd-4f7c-9c68-8f30c84f61cb"`
+	AppRegAddress    string        `envconfig:"appreg_address" default:"appreg-service:8081"`
 	Timeout          time.Duration `envconfig:"timeout" default:"5s"`
 }
 
 type Cookie struct {
 	Name   string `envconfig:"name" default:"aura_session"`
-	Domain string `envconfig:"domain"`
+	Domain string `envconfig:"domain" default:"aura-platform.com"`
 	Secure bool   `envconfig:"secure" default:"true"`
 }
 
@@ -86,7 +86,7 @@ func (c Env) Validate() error {
 	if c.MySQL.MaxConnections <= 0 || c.Relay.BatchSize <= 0 || c.Recovery.BatchSize <= 0 {
 		return errors.New("connection and batch counts must be positive")
 	}
-	if c.Dependencies.AuthAddress == "" || c.Dependencies.UserAddress == "" || c.Dependencies.SessionAddress == "" || c.Dependencies.WorkspaceAddress == "" || c.Dependencies.AccessAddress == "" || c.Dependencies.DefaultModuleID == "" {
+	if c.Dependencies.AuthAddress == "" || c.Dependencies.UserAddress == "" || c.Dependencies.SessionAddress == "" || c.Dependencies.WorkspaceAddress == "" || c.Dependencies.AccessAddress == "" || c.Dependencies.AppRegAddress == "" {
 		return errors.New("dependency configuration is invalid")
 	}
 	if c.Cookie.Name == "" {

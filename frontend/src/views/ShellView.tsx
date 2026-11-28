@@ -1,12 +1,8 @@
 import {useEffect, useState} from 'react'
 import {
     Bell,
-    CalendarDays,
-    CheckSquare,
-    FileText,
     Globe2,
     LayoutDashboard,
-    Link2,
     LogOut,
     Menu,
     Moon,
@@ -18,8 +14,9 @@ import {
 import {Outlet, useLocation} from 'react-router-dom'
 import type {Profile, Workspace} from '../model/api'
 import {ProductLink} from '../components/ProductLink'
+import type {CatalogueModule} from '../model/hosts'
 
-export type ShellContext = { profile: Profile; setProfile: (profile: Profile) => void }
+export type ShellContext = { profile: Profile; setProfile: (profile: Profile) => void; modules: readonly CatalogueModule[] }
 
 type Props = ShellContext & {
     onLogout: () => void;
@@ -31,6 +28,7 @@ type Props = ShellContext & {
 export function ShellView({
                               profile,
                               setProfile,
+                              modules,
                               onLogout,
                               workspaces = [],
                               workspaceID = '',
@@ -53,11 +51,7 @@ export function ShellView({
 
     const navItems = [
         {to: '/overview', label: 'Обзор', icon: LayoutDashboard},
-        {to: '/documents', label: 'Документы', icon: FileText},
-        {to: '/shortlinks', label: 'Shortlink', icon: Link2},
-        {to: '/publications', label: 'Публикации', icon: Globe2},
-        {to: '/calendar', label: 'Календарь', icon: CalendarDays},
-        {to: '/planner', label: 'Задачи', icon: CheckSquare},
+        ...modules.map(module => ({to: module.frontendRoute, label: module.name, icon: Globe2})),
         {to: '/notifications', label: 'Уведомления', icon: Bell},
         {to: '/groups', label: 'Группы', icon: Users},
         {to: '/profile', label: 'Профиль', icon: UserRound},
@@ -102,6 +96,6 @@ export function ShellView({
                 </div>
             </div>
         </aside>
-        <main className="workspace"><Outlet context={{profile, setProfile} satisfies ShellContext}/></main>
+        <main className="workspace"><Outlet context={{profile, setProfile, modules} satisfies ShellContext}/></main>
     </div>
 }

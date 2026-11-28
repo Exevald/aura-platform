@@ -9,6 +9,9 @@ services:
       - '${LOCAL_GATEWAY_HEALTH_PORT:-15000}:15000'
     volumes:
       - ./modules/gateway/config:/config:ro
+      - gateway-generated-config:/generated:ro
+    environment:
+      GATEWAY_GENERATED_CONFIG: /generated/modules.yaml
     depends_on:
       auth-service: { condition: service_started }
       registerer-service: { condition: service_started }
@@ -20,3 +23,5 @@ services:
       session-service: { condition: service_started }
       access-service: { condition: service_started }
       frontend: { condition: service_started }
+      appreg-service: { condition: service_started }
+      appreg-gateway-config: { condition: service_completed_successfully }

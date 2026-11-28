@@ -6,27 +6,36 @@ apps:
     frontendRoute: /documents
     backendTarget: editor-service:8082
     defaultEnabled: true
+    workspaceRequired: true
   - id: d5b2367d-af92-4fa8-bc65-93b41f37a397
     code: shortlink
     name: Короткие ссылки
     frontendRoute: /shortlinks
     backendTarget: shortlink-service:8082
     defaultEnabled: true
+    workspaceRequired: false
+    publicRoutes:
+      - '^/s/[A-Za-z0-9]{10}$'
   - id: 84c7d60e-6f3e-4f09-91c2-82774c12fc88
     code: publication
     name: Публикации
     frontendRoute: /publications
     backendTarget: publication-service:8082
     defaultEnabled: true
+    workspaceRequired: true
+    publicRoutes:
+      - '^/p/[0-9a-fA-F-]{36}(/assets/[0-9a-fA-F-]{36})?$'
   - id: 8997f5f2-b127-4b9f-b5d1-80d0726afbe1
     code: calendar
     name: Календарь
     frontendRoute: /calendar
     backendTarget: calendar-service:8082
     defaultEnabled: true
+    workspaceRequired: true
   - id: bd46e533-1971-4697-8324-2bd29a158627
     code: planner
     name: Планировщик
     frontendRoute: /planner
     backendTarget: planner-service:8082
     defaultEnabled: true
+    workspaceRequired: true

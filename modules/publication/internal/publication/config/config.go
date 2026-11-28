@@ -53,7 +53,8 @@ type Dependencies struct {
 	WorkspaceAddress    string `envconfig:"workspace_address" default:"localhost:8081"`
 	NotificationAddress string `envconfig:"notification_address" default:"localhost:8081"`
 	FilestorageAddress  string `envconfig:"filestorage_address" default:"localhost:8081"`
-	PublicBaseURL       string `envconfig:"public_base_url" default:"http://aura-platform.home"`
+	PublicBaseURL       string `envconfig:"public_base_url" default:"http://aura-platform.test"`
+	AppRegAddress       string `envconfig:"appreg_address" default:"appreg-service:8081"`
 }
 
 func (c Env) Validate() error {

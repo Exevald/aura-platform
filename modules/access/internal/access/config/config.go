@@ -17,7 +17,7 @@ type Env struct {
 
 type Dependencies struct {
 	UserGroupAddress string        `envconfig:"usergroup_address" default:"usergroup-service:8081"`
-	AppRegAddress    string        `envconfig:"appreg_address" default:"appreg-service:8082"`
+	AppRegAddress    string        `envconfig:"appreg_address" default:"appreg-service:8081"`
 	Timeout          time.Duration `envconfig:"timeout" default:"5s"`
 }
 

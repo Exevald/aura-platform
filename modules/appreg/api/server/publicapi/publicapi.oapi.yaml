@@ -10,7 +10,7 @@ components:
   schemas:
     app:
       type: object
-      required: [id, code, name, frontendRoute, backendTarget, defaultEnabled]
+      required: [id, code, name, frontendRoute, backendTarget, defaultEnabled, workspaceRequired, publicRoutes]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -18,3 +18,5 @@ components:
         frontendRoute: { type: string }
         backendTarget: { type: string }
         defaultEnabled: { type: boolean }
+        workspaceRequired: { type: boolean }
+        publicRoutes: { type: array, items: { type: string } }

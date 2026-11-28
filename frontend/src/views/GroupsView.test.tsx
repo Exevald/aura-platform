@@ -13,8 +13,8 @@ const group: UserGroup = {
 }
 
 const modules: ProductModule[] = [
-    {id: 'b8547c76-51fd-4f7c-9c68-8f30c84f61cb', code: 'editor', name: 'Редактор документов'},
-    {id: 'd5b2367d-af92-4fa8-bc65-93b41f37a397', code: 'shortlink', name: 'Короткие ссылки'},
+    {id: '00000000-0000-4000-8000-000000000001', code: 'editor', name: 'Редактор документов', frontendRoute: '/documents'},
+    {id: '00000000-0000-4000-8000-000000000002', code: 'shortlink', name: 'Короткие ссылки', frontendRoute: '/shortlinks'},
 ]
 
 afterEach(cleanup)

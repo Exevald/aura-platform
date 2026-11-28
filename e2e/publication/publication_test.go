@@ -70,6 +70,21 @@ func callJSON[T any](t *testing.T, c *apiClient, method, path, workspace, key st
 	}
 	return result
 }
+
+func moduleID(t *testing.T, c *apiClient, code string) string {
+	t.Helper()
+	apps := callJSON[[]struct {
+		ID   string `json:"id"`
+		Code string `json:"code"`
+	}](t, c, http.MethodGet, "/api/apps/v1/apps", "", "", nil, 200)
+	for _, app := range apps {
+		if app.Code == code {
+			return app.ID
+		}
+	}
+	t.Fatalf("module %s missing from appreg", code)
+	return ""
+}
 func await[T any](t *testing.T, timeout time.Duration, check func() (T, bool)) T {
 	t.Helper()
 	var result T
@@ -132,8 +147,8 @@ func TestPublicationLifecycleThroughGateway(t *testing.T) {
 	callJSON[group](t, owner, http.MethodPost, "/api/usergroups/v1/groups/"+g.ID+"/members", w.ID, "", map[string]string{emailField: ownerEmail}, 200)
 	callJSON[group](t, owner, http.MethodPost, "/api/usergroups/v1/groups/"+g.ID+"/members", w.ID, "", map[string]string{emailField: memberEmail}, 200)
 	callJSON[map[string]any](t, owner, http.MethodPut, "/api/access/v1/groups/"+g.ID+"/modules", "", "", map[string]any{"moduleIDs": []string{
-		"b8547c76-51fd-4f7c-9c68-8f30c84f61cb", // Editor
-		"84c7d60e-6f3e-4f09-91c2-82774c12fc88", // Publication
+		moduleID(t, owner, "editor"),
+		moduleID(t, owner, "publication"),
 	}}, 200)
 
 	var doc document

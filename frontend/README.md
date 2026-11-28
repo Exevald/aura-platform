@@ -17,8 +17,8 @@ between tabs of the same origin with `BroadcastChannel`. When a tab becomes
 visible or receives focus, it calls `/api/bff/v1/me` again, which also picks up
 login and logout performed in another product on a sibling subdomain.
 
-The local product addresses (`aura-platform.documents`, `aura-platform.calendar`,
-and others) use a central login at `aura-platform.auth`. The auth service issues
-a one-time code, then the destination receives its own HttpOnly cookie. Local
-HTTP uses host-only cookies with `AUTH_COOKIE_DOMAIN` empty. Production deployments
-need HTTPS, `AUTH_COOKIE_SECURE=true`, and a deployment-specific SSO host allowlist.
+The local addresses use `aura-platform.test` and `<code>.aura-platform.test`, where
+`code` comes from appreg. Login on the root domain issues one HttpOnly cookie for
+`aura-platform.test`. Production uses `aura-platform.com`, HTTPS and
+`AUTH_COOKIE_SECURE=true`. Appreg supplies module names, paths and hosts used by
+navigation; changing the catalogue requires a coordinated service restart.

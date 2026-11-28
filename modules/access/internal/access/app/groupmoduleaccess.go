@@ -10,28 +10,11 @@ import (
 	"access/internal/access/domain/service"
 )
 
-var (
-	EditorModuleID      = uuid.MustParse("b8547c76-51fd-4f7c-9c68-8f30c84f61cb")
-	ShortlinkModuleID   = uuid.MustParse("d5b2367d-af92-4fa8-bc65-93b41f37a397")
-	PublicationModuleID = uuid.MustParse("84c7d60e-6f3e-4f09-91c2-82774c12fc88")
-	CalendarModuleID    = uuid.MustParse("8997f5f2-b127-4b9f-b5d1-80d0726afbe1")
-	PlannerModuleID     = uuid.MustParse("bd46e533-1971-4697-8324-2bd29a158627")
-)
-
 type Module struct {
-	ID   uuid.UUID
-	Code string
-	Name string
-}
-
-func Modules() []Module {
-	return []Module{
-		{ID: EditorModuleID, Code: "editor", Name: "Редактор документов"},
-		{ID: ShortlinkModuleID, Code: "shortlink", Name: "Короткие ссылки"},
-		{ID: PublicationModuleID, Code: "publication", Name: "Публикации"},
-		{ID: CalendarModuleID, Code: "calendar", Name: "Календарь"},
-		{ID: PlannerModuleID, Code: "planner", Name: "Планировщик"},
-	}
+	ID            uuid.UUID
+	Code          string
+	Name          string
+	FrontendRoute string
 }
 
 type ModuleShareSpec struct {
@@ -115,10 +98,7 @@ func (s *moduleAccessService) SetGroupModules(
 	moduleIDs,
 	members []uuid.UUID,
 ) (out []model.ModuleShare, err error) {
-	desired, desiredErr := desiredModules(moduleIDs)
-	if desiredErr != nil {
-		return nil, desiredErr
-	}
+	desired := desiredModules(moduleIDs)
 	err = s.unit.Execute(ctx, func(p RepositoryProvider) error {
 		operations, listErr := p.ModuleShareOperation(ctx).ListByGroup(groupID)
 		if listErr != nil {
@@ -134,15 +114,12 @@ func (s *moduleAccessService) SetGroupModules(
 	return out, err
 }
 
-func desiredModules(moduleIDs []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func desiredModules(moduleIDs []uuid.UUID) map[uuid.UUID]struct{} {
 	desired := make(map[uuid.UUID]struct{}, len(moduleIDs))
 	for _, moduleID := range moduleIDs {
-		if !knownModule(moduleID) {
-			return nil, model.ErrUnknownModule
-		}
 		desired[moduleID] = struct{}{}
 	}
-	return desired, nil
+	return desired
 }
 
 func activeModules(operations []model.ModuleShare, ownerID uuid.UUID) map[uuid.UUID]model.ModuleShare {
@@ -216,10 +193,6 @@ func (s *moduleAccessService) replaceGroupModules(
 		result = append(result, stored)
 	}
 	return result, nil
-}
-
-func knownModule(id uuid.UUID) bool {
-	return id == EditorModuleID || id == ShortlinkModuleID || id == PublicationModuleID || id == CalendarModuleID || id == PlannerModuleID
 }
 
 func newRejected(spec ModuleShareSpec, reason string) *accessevents.GroupModuleAccessRejected {

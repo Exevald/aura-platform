@@ -9,6 +9,7 @@ message DocumentChanged {
   int64 version = 4;
   int64 occurred_at_unix = 5;
 }
+
 message ShareRequested {
   string share_id = 1;
   string module_id = 2;
@@ -17,6 +18,7 @@ message ShareRequested {
   int32 attempt = 5;
   int64 occurred_at_unix = 6;
 }
+
 message ShareCancelled {
   string share_id = 1;
   string module_id = 2;
@@ -24,12 +26,14 @@ message ShareCancelled {
   string reason = 4;
   int64 occurred_at_unix = 5;
 }
+
 message ModuleShared {
   string share_id = 1;
   string module_id = 2;
   string group_id = 3;
   int64 occurred_at_unix = 4;
 }
+
 message ModuleShareFailed {
   string share_id = 1;
   string module_id = 2;

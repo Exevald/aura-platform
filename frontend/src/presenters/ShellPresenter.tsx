@@ -4,7 +4,7 @@ import {api, ApiError, type Profile, type Workspace} from '../model/api'
 import {sessionCoordinator} from '../model/session'
 import {ShellView} from '../views/ShellView'
 import {StateView} from '../views/StateView'
-import {isAuraHost, loginURL} from '../model/hosts'
+import {isAuraHost, loginURL, modules} from '../model/hosts'
 
 export function ShellPresenter() {
     const navigate = useNavigate()
@@ -17,7 +17,7 @@ export function ShellPresenter() {
     const redirectToLogin = useCallback(() => {
         if (redirecting.current) return
         redirecting.current = true
-        if (isAuraHost() && location.hostname !== 'aura-platform.auth') location.assign(loginURL(location.href))
+        if (isAuraHost()) location.assign(loginURL(location.href))
         else navigate('/login', {replace: true})
     }, [navigate])
 
@@ -88,6 +88,6 @@ export function ShellPresenter() {
         location.reload()
     }
 
-    return <ShellView profile={profile} setProfile={setProfile} onLogout={logout} workspaces={workspaces}
+    return <ShellView profile={profile} setProfile={setProfile} onLogout={logout} workspaces={workspaces} modules={modules()}
                       workspaceID={workspaceID} onSelectWorkspace={selectWorkspace}/>
 }

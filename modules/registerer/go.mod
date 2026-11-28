@@ -4,6 +4,7 @@ go 1.27.1
 
 require (
 	access v0.0.0
+	appreg v0.0.0
 	auth v0.0.0
 	github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.3
 	github.com/distributed-programming-2026/go-sdk/pkg/event v0.0.3
@@ -100,3 +101,5 @@ replace access => ../access
 replace session => ../session
 
 replace user => ../user
+
+replace appreg => ../appreg

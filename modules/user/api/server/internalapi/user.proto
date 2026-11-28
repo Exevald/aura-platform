@@ -21,8 +21,13 @@ message UserFields {
   string email = 4;
 }
 
-message CreateUserRequest { UserFields fields = 1; }
-message CreateUserResponse { string user_id = 1; }
+message CreateUserRequest {
+  UserFields fields = 1;
+}
+
+message CreateUserResponse {
+  string user_id = 1;
+}
 
 message PrepareUserRegistrationRequest {
   string transaction_id = 1;
@@ -36,20 +41,29 @@ message RegistrationTransactionRequest {
 
 message RegistrationTransactionResponse {}
 
-message GetUserRequest { string user_id = 1; }
+message GetUserRequest {
+  string user_id = 1;
+}
+
 message GetUserResponse {
   string user_id = 1;
   UserFields fields = 2;
 }
 
-message FindUserByEmailRequest { string email = 1; }
+message FindUserByEmailRequest {
+  string email = 1;
+}
 
 message UpdateUserRequest {
   string user_id = 1;
   UserFields fields = 2;
 }
+
 message UpdateUserResponse {}
 
-message DeleteUserRequest { string user_id = 1; }
+message DeleteUserRequest {
+  string user_id = 1;
+}
+
 message DeleteUserResponse {}
 

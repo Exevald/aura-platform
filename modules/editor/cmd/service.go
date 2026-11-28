@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"uuid"
 
+	appregistry "appreg/api/client"
+
 	"github.com/urfave/cli/v3"
 	"golang.org/x/sync/errgroup"
 
@@ -59,7 +61,13 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return err
 	}
 	defer func() { err = errors.Join(err, fileConnection.Close()) }()
-	moduleID, err := uuid.Parse(conf.Dependencies.ModuleID)
+
+	moduleIDString, err := appregistry.FindID(ctx, conf.Dependencies.AppRegAddress, "editor")
+	if err != nil {
+		return err
+	}
+
+	moduleID, err := uuid.Parse(moduleIDString)
 	if err != nil {
 		return err
 	}

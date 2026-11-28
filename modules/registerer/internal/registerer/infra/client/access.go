@@ -8,20 +8,29 @@ import (
 	"uuid"
 )
 
+func NewAccess(client api.ModuleAccessServiceClient, duration time.Duration) app.AccessAdapter {
+	return &accessClient{client, duration}
+}
+
 type accessClient struct {
-	client   api.ModuleAccessServiceClient
-	timeout  time.Duration
-	moduleID uuid.UUID
+	client  api.ModuleAccessServiceClient
+	timeout time.Duration
 }
 
-func NewAccess(c api.ModuleAccessServiceClient, t time.Duration, m uuid.UUID) app.AccessAdapter {
-	return &accessClient{c, t, m}
-}
-
-func (c *accessClient) PrepareRegistration(ctx context.Context, tx, user uuid.UUID) error {
+func (c *accessClient) PrepareRegistration(ctx context.Context, tx, user uuid.UUID, moduleIDs []uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
-	_, e := c.client.PrepareModuleAccessRegistration(ctx, &api.PrepareModuleAccessRegistrationRequest{TransactionId: tx.String(), UserId: user.String(), ModuleId: c.moduleID.String()})
+	ids := make([]string, 0, len(moduleIDs))
+	for _, id := range moduleIDs {
+		ids = append(ids, id.String())
+	}
+	_, e := c.client.PrepareModuleAccessRegistration(
+		ctx,
+		&api.PrepareModuleAccessRegistrationRequest{
+			TransactionId: tx.String(),
+			UserId:        user.String(),
+			ModuleIds:     ids,
+		})
 	return e
 }
 

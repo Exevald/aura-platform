@@ -16,7 +16,7 @@ import (
 	runtimehttp "github.com/distributed-programming-2026/lib/runtime/http"
 )
 
-func Register(svc app.ModuleAccessService, groups clientinfra.UserGroup, logger *slog.Logger, registries ...clientinfra.AppRegistry) (runtimehttp.RegisterFunc, error) {
+func Register(svc app.ModuleAccessService, groups clientinfra.UserGroup, logger *slog.Logger, registry clientinfra.AppRegistry) (runtimehttp.RegisterFunc, error) {
 	spec, err := publicapi.GetSwagger()
 	if err != nil {
 		return nil, err
@@ -40,7 +40,7 @@ func Register(svc app.ModuleAccessService, groups clientinfra.UserGroup, logger 
 					next.ServeHTTP(w, r)
 				})
 			})
-			strict := publicapi.NewStrictHandlerWithOptions(NewHandler(svc, groups, registries...), nil, publicapi.StrictHTTPServerOptions{ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			strict := publicapi.NewStrictHandlerWithOptions(NewHandler(svc, groups, registry), nil, publicapi.StrictHTTPServerOptions{ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 				logger.ErrorContext(r.Context(), "access request failed", logging.Error(err))
 				http.Error(w, "internal server error", http.StatusInternalServerError)
 			}})

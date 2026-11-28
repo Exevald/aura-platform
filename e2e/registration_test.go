@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -182,11 +183,27 @@ func rowCounts(t *testing.T) counts {
 
 func requireCountsEventually(t *testing.T, before counts, increment int) {
 	t.Helper()
+	defaultModules := 0
+	if increment != 0 {
+		response, err := http.Get(deps.registryURL + "/api/apps/v1/apps")
+		require.NoError(t, err)
+		defer response.Body.Close()
+		require.Equal(t, http.StatusOK, response.StatusCode)
+		var apps []struct {
+			DefaultEnabled bool `json:"defaultEnabled"`
+		}
+		require.NoError(t, json.NewDecoder(response.Body).Decode(&apps))
+		for _, app := range apps {
+			if app.DefaultEnabled {
+				defaultModules++
+			}
+		}
+	}
 	require.EventuallyWithT(t, func(collect *assert.CollectT) {
 		current := rowCountsCollect(collect, t)
 		require.Equal(collect, before.credentialsCount+increment, current.credentialsCount)
 		require.Equal(collect, before.usersCount+increment, current.usersCount)
-		require.Equal(collect, before.accessesCount, current.accessesCount)
+		require.Equal(collect, before.accessesCount+increment*defaultModules, current.accessesCount)
 	}, 5*time.Second, 50*time.Millisecond)
 }
 

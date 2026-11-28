@@ -3,6 +3,7 @@ module publication
 go 1.27.1
 
 require (
+	appreg v0.0.0
 	editor v0.0.0
 	filestorage v0.0.0
 	github.com/cludden/protoc-gen-go-temporal v1.25.1
@@ -150,3 +151,5 @@ replace shortlink => ../shortlink
 replace workspace => ../workspace
 
 replace notification => ../notification
+
+replace appreg => ../appreg

@@ -91,7 +91,7 @@ func TestEnsureIsIdempotent(t *testing.T) {
 	repo := &memoryLinks{}
 	svc := NewLinkService(repo)
 	owner := uuid.New()
-	first, err := svc.Ensure(owner, "publication-1", "http://aura-platform.home/p/example", time.Now())
+	first, err := svc.Ensure(owner, "publication-1", "http://aura-platform.test/p/example", time.Now())
 	require.NoError(t, err)
 	second, err := svc.Ensure(owner, "publication-1", first.TargetURL, time.Now())
 	require.NoError(t, err)

@@ -1,13 +1,13 @@
 package service
 
 import (
-	"access/internal/access/domain/model"
 	"time"
 	"uuid"
 
 	"github.com/distributed-programming-2026/lib/event"
 
 	accessevents "access/api/events"
+	"access/internal/access/domain/model"
 )
 
 type ModuleAccessService interface {

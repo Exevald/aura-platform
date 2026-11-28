@@ -3,6 +3,8 @@ package app
 import (
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync/atomic"
 
 	pb "github.com/distributed-programming-2026/gateway/api/client/interceptorgrpc"
@@ -25,6 +27,10 @@ func New(conf *config.Config, clients map[string]Interceptor, proxy Proxy) *Gate
 }
 
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, original *http.Request) {
+	if unsafeCrossOrigin(original) {
+		http.Error(w, "cross-origin request denied", http.StatusForbidden)
+		return
+	}
 	req := original.Clone(original.Context())
 	// The server fills this map when the original body reaches EOF.
 	// Preserve it through proxy request cloning for streaming uploads.
@@ -69,4 +75,26 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, original *http.Request) {
 		return
 	}
 	g.forward(w, x)
+}
+
+func unsafeCrossOrigin(r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
+		return false
+	}
+	if site := r.Header.Get("Sec-Fetch-Site"); site == "cross-site" || site == "same-site" {
+		return true
+	}
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return false
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" || u.User != nil || u.Path != "" {
+		return true
+	}
+	scheme := "http"
+	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		scheme = "https"
+	}
+	return u.Scheme != scheme || !strings.EqualFold(u.Host, r.Host)
 }

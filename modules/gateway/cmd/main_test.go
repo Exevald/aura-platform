@@ -53,6 +53,13 @@ func (s *CommandSuite) TestInvalidConfigAndArguments() {
 	s.Error(s.invoke(configFlag, s.path, "check-config"))
 }
 
+func (s *CommandSuite) TestGeneratedConfigIsRequiredWhenConfigured() {
+	generated := filepath.Join(s.T().TempDir(), "modules.yaml")
+	s.Error(s.invoke("--config", s.path, "--generated-config", generated, "check-config"))
+	s.Require().NoError(os.WriteFile(generated, []byte("kind: gateway/service/v1\nname: modules\nroutes: [{pattern: '^/api/example/.*$', target: 'localhost:8082'}]\n"), 0o600))
+	s.NoError(s.invoke("--config", s.path, "--generated-config", generated, "check-config"))
+}
+
 func (s *CommandSuite) TestHelpAndAddressFallback() {
 	s.Require().NoError(s.invoke("--help"))
 	s.Contains(s.output.String(), "service")

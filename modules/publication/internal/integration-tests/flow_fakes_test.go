@@ -170,10 +170,10 @@ func (e *environment) startWorker(ctx context.Context) error {
 		AttachmentQueryService: &storage.AttachmentQueries{Client: e.connector.TransactionalClient()},
 		FilestorageService:     filePort{e.files},
 		EditorService:          serviceeditor.NewEditorService(fakeEditor{f: e.flowFakes}),
-		ShortlinkService:       serviceeditor.NewShortlinkService(fakeShortlink{f: e.flowFakes}),
+		ShortlinkService:       serviceeditor.NewShortlinkService(fakeShortlink{f: e.flowFakes}, "test-owner"),
 		WorkspaceService:       serviceeditor.NewWorkspaceService(fakeWorkspace{f: e.flowFakes}),
 		NotificationService:    serviceeditor.NewNotificationService(fakeNotifications{f: e.flowFakes}),
-		PublicBaseURL:          "http://aura-platform.home",
+		PublicBaseURL:          "http://aura-platform.test",
 	}})
 	if err = e.worker.Start(); err != nil {
 		e.temporal.Close()

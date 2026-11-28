@@ -6,7 +6,7 @@ import (
 
 	"access/internal/access/config"
 	clientinfra "access/internal/access/infra/client"
-	appregapi "appreg/api/server/publicapi"
+	appregapi "appreg/api/server/internalapi"
 	usergroupapi "usergroup/api/server/internalapi"
 )
 
@@ -18,10 +18,10 @@ func newUserGroupClient(conf config.Env) (clientinfra.UserGroup, *grpc.ClientCon
 	return clientinfra.NewUserGroup(usergroupapi.NewUsergroupServiceClient(connection), conf.Dependencies.Timeout), connection, nil
 }
 
-func newAppRegistryClient(conf config.Env) (clientinfra.AppRegistry, error) {
-	client, err := appregapi.NewClientWithResponses("http://" + conf.Dependencies.AppRegAddress)
+func newAppRegistryClient(conf config.Env) (clientinfra.AppRegistry, *grpc.ClientConn, error) {
+	connection, err := grpc.NewClient(conf.Dependencies.AppRegAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return clientinfra.NewAppRegistry(client, conf.Dependencies.Timeout), nil
+	return clientinfra.NewAppRegistry(appregapi.NewAppregServiceClient(connection), conf.Dependencies.Timeout), connection, nil
 }

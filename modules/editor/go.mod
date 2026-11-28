@@ -3,6 +3,7 @@ module editor
 go 1.27.1
 
 require (
+	appreg v0.0.0
 	filestorage v0.0.0
 	github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.3
 	github.com/distributed-programming-2026/go-sdk/pkg/event v0.0.3
@@ -26,10 +27,6 @@ require (
 	google.golang.org/protobuf v1.36.12
 	user v0.0.0
 )
-
-replace user => ../user
-
-replace filestorage => ../filestorage
 
 require (
 	dario.cat/mergo v1.0.2 // indirect
@@ -94,4 +91,10 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260706201446-f0a921348800 // indirect
 )
 
+replace user => ../user
+
+replace filestorage => ../filestorage
+
 replace github.com/distributed-programming-2026/lib => ../../lib
+
+replace appreg => ../appreg

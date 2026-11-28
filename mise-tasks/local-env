@@ -3,6 +3,7 @@
 
 import argparse
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,25 +12,20 @@ import time
 import urllib.error
 import urllib.request
 
-LOCAL_HOSTS = [
-    "aura-platform.home",
-    "aura-platform.auth",
-    "aura-platform.documents",
-    "aura-platform.calendar",
-    "aura-platform.planner",
-    "aura-platform.shortlinks",
-    "aura-platform.publications",
-    "aura-platform.notifications",
-]
+def local_hosts(root):
+    catalogue = (root / "modules/appreg/config/apps.yaml").read_text()
+    codes = re.findall(r"^\s+code:\s*([a-z][a-z0-9-]*)\s*$", catalogue, re.MULTILINE)
+    return ["aura-platform.test", *(code + ".aura-platform.test" for code in codes)]
 HOSTS_MARKER = "# aura-platform local"
 
 
 def ensure_hosts(root):
+    hosts = local_hosts(root)
     mappings = host_mappings(Path("/etc/hosts").read_text())
-    conflicts = [host for host in LOCAL_HOSTS if host in mappings and mappings[host] != "127.0.0.1"]
+    conflicts = [host for host in hosts if host in mappings and mappings[host] != "127.0.0.1"]
     if conflicts:
         sys.exit("Conflicting /etc/hosts entries: " + ", ".join(conflicts))
-    missing = [host for host in LOCAL_HOSTS if mappings.get(host) != "127.0.0.1"]
+    missing = [host for host in hosts if mappings.get(host) != "127.0.0.1"]
     if missing:
         print("Configuring local Aura addresses (administrator password may be required):", flush=True)
         subprocess.run(["sudo", sys.executable, str(root / "mise-tasks/local-env"), "install-hosts"], check=True)
@@ -45,16 +41,17 @@ def host_mappings(contents):
     return mappings
 
 
-def install_hosts():
+def install_hosts(root):
+    hosts = local_hosts(root)
     hosts_path = Path("/etc/hosts")
     contents = hosts_path.read_text()
     mappings = host_mappings(contents)
-    conflicts = [host for host in LOCAL_HOSTS if host in mappings and mappings[host] != "127.0.0.1"]
+    conflicts = [host for host in hosts if host in mappings and mappings[host] != "127.0.0.1"]
     if conflicts:
         sys.exit("Conflicting /etc/hosts entries: " + ", ".join(conflicts))
     lines = contents.splitlines()
     lines = [line for line in lines if HOSTS_MARKER not in line]
-    lines.append("127.0.0.1 " + " ".join(LOCAL_HOSTS) + " " + HOSTS_MARKER)
+    lines.append("127.0.0.1 " + " ".join(hosts) + " " + HOSTS_MARKER)
     hosts_path.write_text("\n".join(lines) + "\n")
 
 
@@ -67,7 +64,7 @@ def wait_for_gateway(port):
             with urllib.request.urlopen(status, timeout=2) as response:
                 if response.status != 200:
                     raise RuntimeError(f"Gateway returned HTTP {response.status}")
-            request = urllib.request.Request(frontend, headers={"Host": "aura-platform.home"})
+            request = urllib.request.Request(frontend, headers={"Host": "aura-platform.test"})
             with urllib.request.urlopen(request, timeout=2) as response:
                 if response.status == 200 and b"<html" in response.read(2048).lower():
                     return
@@ -99,7 +96,7 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     if args.action == "install-hosts":
-        install_hosts()
+        install_hosts(root)
         return
     modules = sorted(root.glob("modules/*/compose.yaml"), key=lambda path: (path.parent.name != "template", path.parent.name))
     frontend_compose = root / "frontend" / "compose.yaml"
@@ -164,11 +161,13 @@ def main():
             if init_sql.exists():
                 compose("exec", "-T", "mysql", "sh", "-c", 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --user=root', input=init_sql.read_text(), text=True)
         if not args.infra_only:
+            compose("up", "--build", "--force-recreate", "--exit-code-from", "appreg-gateway-config", "appreg-gateway-config")
             compose("up", "-d", "--build", "--wait")
+            compose("up", "-d", "--no-deps", "--force-recreate", "--wait", "gateway")
             web_port = env.get("LOCAL_WEB_PORT", "80")
             wait_for_gateway(web_port)
             suffix = "" if web_port == "80" else ":" + web_port
-            for host in LOCAL_HOSTS:
+            for host in local_hosts(root):
                 print("http://" + host + suffix + "/")
             for path in modules:
                 prefix = path.parent.name.upper()

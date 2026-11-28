@@ -11,6 +11,7 @@ message ModuleAccessChanged {
   string effect = 5;
   int64 occurred_at_unix = 6;
 }
+
 message GroupModuleAccessGranted {
   string share_id = 1;
   string module_id = 2;
@@ -18,6 +19,7 @@ message GroupModuleAccessGranted {
   int32 member_count = 4;
   int64 occurred_at_unix = 5;
 }
+
 message GroupModuleAccessRejected {
   string share_id = 1;
   string module_id = 2;
@@ -25,6 +27,7 @@ message GroupModuleAccessRejected {
   string reason = 4;
   int64 occurred_at_unix = 5;
 }
+
 message GroupModuleAccessRevoked {
   string share_id = 1;
   string module_id = 2;

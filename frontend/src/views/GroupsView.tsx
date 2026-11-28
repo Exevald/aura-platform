@@ -30,7 +30,7 @@ function ModulePicker({modules, selected, onSave}: {
         </div>
         <div className="module-checks">{modules.map(module => <label className="module-check" key={module.id}>
             <input aria-label={module.name} type="checkbox" checked={value.includes(module.id)}
-                   onChange={() => toggle(module.id)}/><span><strong>{module.name}</strong><small>{module.code === 'editor' ? 'Создание и совместная работа' : module.code === 'shortlink' ? 'Компактные ссылки и переходы' : module.code === 'calendar' ? 'События и напоминания' : 'Проекты и задачи'}</small></span>
+                   onChange={() => toggle(module.id)}/><span><strong>{module.name}</strong></span>
         </label>)}
         </div>
         <button className="secondary" onClick={() => onSave([...new Set(value)])} disabled={!changed}><Save size={16}/> Сохранить

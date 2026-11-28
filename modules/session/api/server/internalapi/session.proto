@@ -21,7 +21,10 @@ message CreateSessionResponse {
   google.protobuf.Timestamp expires_at = 2;
 }
 
-message ValidateSessionRequest { string session_id = 1; }
+message ValidateSessionRequest {
+  string session_id = 1;
+}
+
 message ValidateSessionResponse {
   string user_id = 1;
   google.protobuf.Timestamp expires_at = 2;

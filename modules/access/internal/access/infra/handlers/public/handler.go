@@ -21,30 +21,23 @@ type handler struct {
 	registry clientinfra.AppRegistry
 }
 
-func NewHandler(svc app.ModuleAccessService, groups clientinfra.UserGroup, registries ...clientinfra.AppRegistry) publicapi.StrictServerInterface {
-	h := &handler{svc: svc, groups: groups}
-	if len(registries) > 0 {
-		h.registry = registries[0]
-	}
-	return h
+func NewHandler(svc app.ModuleAccessService, groups clientinfra.UserGroup, registry clientinfra.AppRegistry) publicapi.StrictServerInterface {
+	return &handler{svc: svc, groups: groups, registry: registry}
 }
 
 func (h *handler) ListModules(ctx context.Context, _ publicapi.ListModulesRequestObject) (publicapi.ListModulesResponseObject, error) {
-	modules := app.Modules()
-	if h.registry != nil {
-		var err error
-		modules, err = h.registry.List(ctx)
-		if err != nil {
-			return publicapi.ListModules503JSONResponse{UnavailableJSONResponse: unavailable()}, nil
-		}
+	modules, err := h.registry.List(ctx)
+	if err != nil {
+		return publicapi.ListModules503JSONResponse{UnavailableJSONResponse: unavailable()}, nil
 	}
 	out := make(publicapi.ListModules200JSONResponse, 0, len(modules))
 	for _, module := range modules {
 		out = append(out,
 			publicapi.Module{
-				Id:   openapitypes.UUID(module.ID),
-				Code: module.Code,
-				Name: module.Name,
+				Id:            openapitypes.UUID(module.ID),
+				Code:          module.Code,
+				Name:          module.Name,
+				FrontendRoute: module.FrontendRoute,
 			})
 	}
 	return out, nil
@@ -76,6 +69,19 @@ func (h *handler) SetGroupModules(ctx context.Context, req publicapi.SetGroupMod
 	moduleIDs := make([]uuid.UUID, 0, len(req.Body.ModuleIDs))
 	for _, moduleID := range req.Body.ModuleIDs {
 		moduleIDs = append(moduleIDs, uuid.UUID(moduleID))
+	}
+	modules, err := h.registry.List(ctx)
+	if err != nil {
+		return publicapi.SetGroupModules503JSONResponse{UnavailableJSONResponse: unavailable()}, nil
+	}
+	known := make(map[uuid.UUID]bool, len(modules))
+	for _, module := range modules {
+		known[module.ID] = true
+	}
+	for _, id := range moduleIDs {
+		if !known[id] {
+			return publicapi.SetGroupModules400JSONResponse{Message: model.ErrUnknownModule.Error()}, nil
+		}
 	}
 	values, err := h.svc.SetGroupModules(ctx, ownerID, groupID, moduleIDs, members)
 	if errors.Is(err, model.ErrUnknownModule) {

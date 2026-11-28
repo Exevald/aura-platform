@@ -51,7 +51,8 @@ services:
       PUBLICATION_DEPENDENCIES_WORKSPACE_ADDRESS: workspace-service:8081
       PUBLICATION_DEPENDENCIES_NOTIFICATION_ADDRESS: notification-service:8081
       PUBLICATION_DEPENDENCIES_FILESTORAGE_ADDRESS: filestorage-service:8081
-      PUBLICATION_DEPENDENCIES_PUBLIC_BASE_URL: http://aura-platform.home
+      PUBLICATION_DEPENDENCIES_PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-http://aura-platform.test}"
+      PUBLICATION_DEPENDENCIES_APPREG_ADDRESS: appreg-service:8081
     depends_on:
       publication-service:
         condition: service_started
@@ -66,4 +67,6 @@ services:
       workspace-service:
         condition: service_started
       notification-service:
+        condition: service_started
+      appreg-service:
         condition: service_started

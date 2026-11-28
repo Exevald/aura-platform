@@ -5,6 +5,7 @@ import (
 	"appreg/internal/appreg/app"
 	"context"
 	"log/slog"
+	"regexp"
 	"uuid"
 
 	"google.golang.org/grpc/codes"
@@ -47,13 +48,31 @@ func (h *handler) GetApp(_ context.Context, r *api.GetAppRequest) (*api.App, err
 	return toProto(v), nil
 }
 
+var appCodePattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+func (h *handler) GetAppByCode(_ context.Context, r *api.GetAppByCodeRequest) (*api.App, error) {
+	if !appCodePattern.MatchString(r.Code) {
+		return nil, status.Error(codes.InvalidArgument, "invalid app code")
+	}
+	v, err := h.svc.GetByCode(r.Code)
+	if err == app.ErrNotFound {
+		return nil, status.Error(codes.NotFound, err.Error())
+	}
+	if err != nil {
+		return nil, status.Error(codes.Internal, "app registry failed")
+	}
+	return toProto(v), nil
+}
+
 func toProto(v app.App) *api.App {
 	return &api.App{
-		Id:             v.ID.String(),
-		Code:           v.Code,
-		Name:           v.Name,
-		FrontendRoute:  v.FrontendRoute,
-		BackendTarget:  v.BackendTarget,
-		DefaultEnabled: v.DefaultEnabled,
+		Id:                v.ID.String(),
+		Code:              v.Code,
+		Name:              v.Name,
+		FrontendRoute:     v.FrontendRoute,
+		BackendTarget:     v.BackendTarget,
+		DefaultEnabled:    v.DefaultEnabled,
+		WorkspaceRequired: v.WorkspaceRequired,
+		PublicRoutes:      v.PublicRoutes,
 	}
 }

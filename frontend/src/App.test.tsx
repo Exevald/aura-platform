@@ -2,6 +2,7 @@ import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/reac
 import {MemoryRouter} from 'react-router-dom'
 import App from './App'
 import {afterEach, beforeEach, expect, test, vi} from 'vitest'
+import {setCatalogue} from './model/hosts'
 
 const profile = {
     userID: '7c8e21f3-93f4-43f5-9b42-6171247d495c',
@@ -17,6 +18,8 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 beforeEach(() => {
+    setCatalogue([{id: '1', code: 'editor', name: 'Редактор документов', frontendRoute: '/documents', defaultEnabled: true}])
+    vi.stubGlobal('location', {hostname: 'aura-platform.test', origin: 'http://aura-platform.test', protocol: 'http:', port: '', href: 'http://aura-platform.test/login', search: '', pathname: '/login', replace: vi.fn(), assign: vi.fn()})
     const values = new Map<string, string>()
     vi.stubGlobal('localStorage', {
         getItem: (key: string) => values.get(key) ?? null,
@@ -32,6 +35,7 @@ beforeEach(() => {
 afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()
+    setCatalogue([])
 })
 
 test('renders login screen when there is no active session', async () => {
@@ -45,10 +49,11 @@ test('renders login screen when there is no active session', async () => {
 test('redirects only once when a product session expires', async () => {
     const assign = vi.fn()
     vi.stubGlobal('location', {
-        hostname: 'aura-platform.documents',
+        hostname: 'editor.aura-platform.test',
+        origin: 'http://editor.aura-platform.test',
         protocol: 'http:',
         port: '',
-        href: 'http://aura-platform.documents/documents',
+        href: 'http://editor.aura-platform.test/documents',
         pathname: '/documents',
         assign,
     })
@@ -57,7 +62,7 @@ test('redirects only once when a product session expires', async () => {
     render(<MemoryRouter initialEntries={['/documents']}><App/></MemoryRouter>)
 
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1))
-    expect(assign.mock.calls[0][0]).toContain('http://aura-platform.auth/login?return=')
+    expect(assign.mock.calls[0][0]).toContain('http://aura-platform.test/login?return=')
 })
 
 test('restores an existing session instead of showing login', async () => {

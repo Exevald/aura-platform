@@ -32,11 +32,12 @@ func command() *cli.Command {
 		DefaultCommand: "service",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "config", Value: "config", Usage: "YAML file or directory", Sources: cli.EnvVars("GATEWAY_CONFIG")},
+			&cli.StringFlag{Name: "generated-config", Usage: "generated YAML file", Sources: cli.EnvVars("GATEWAY_GENERATED_CONFIG")},
 			&cli.BoolFlag{Name: "check-config", Usage: "validate configuration and exit"},
 		},
 		Commands: []*cli.Command{
 			{Name: "service", Usage: "start proxy and health listeners", Action: func(ctx context.Context, c *cli.Command) error {
-				conf, err := config.Load(c.String("config"))
+				conf, err := loadConfig(c)
 				if err != nil {
 					return err
 				}
@@ -47,7 +48,7 @@ func command() *cli.Command {
 				return serve(ctx, conf)
 			}},
 			{Name: "check-config", Usage: "validate configuration and exit", Action: func(_ context.Context, c *cli.Command) error {
-				if _, err := config.Load(c.String("config")); err != nil {
+				if _, err := loadConfig(c); err != nil {
 					return err
 				}
 				_, err := fmt.Fprintln(c.Writer, "configuration valid")
@@ -55,4 +56,12 @@ func command() *cli.Command {
 			}},
 		},
 	}
+}
+
+func loadConfig(c *cli.Command) (*config.Config, error) {
+	paths := []string{c.String("config")}
+	if generated := c.String("generated-config"); generated != "" {
+		paths = append(paths, generated)
+	}
+	return config.Load(paths...)
 }

@@ -17,3 +17,7 @@ func (s *Service) List(defaultOnly bool) []App {
 func (s *Service) Get(id uuid.UUID) (App, error) {
 	return Find(s.apps, id)
 }
+
+func (s *Service) GetByCode(code string) (App, error) {
+	return FindByCode(s.apps, code)
+}

@@ -63,9 +63,13 @@ type WorkspaceAdapter interface {
 }
 
 type AccessAdapter interface {
-	PrepareRegistration(context.Context, uuid.UUID, uuid.UUID) error
+	PrepareRegistration(context.Context, uuid.UUID, uuid.UUID, []uuid.UUID) error
 	CommitRegistration(context.Context, uuid.UUID) error
 	RollbackRegistration(context.Context, uuid.UUID) error
+}
+
+type Registry interface {
+	DefaultModuleIDs(context.Context) ([]uuid.UUID, error)
 }
 
 type Service struct {
@@ -76,6 +80,7 @@ type Service struct {
 	sessionAdapter    SessionAdapter
 	workspaceAdapter  WorkspaceAdapter
 	accessAdapter     AccessAdapter
+	registry          Registry
 }
 
 type branchResolution struct {
@@ -106,6 +111,8 @@ func NewService(
 			service.workspaceAdapter = v
 		case AccessAdapter:
 			service.accessAdapter = v
+		case Registry:
+			service.registry = v
 		}
 	}
 	return service
@@ -115,13 +122,21 @@ func (s *Service) Register(ctx context.Context, spec RegisterSpec) (RegisterResu
 	if spec.Login == "" || spec.Password == "" {
 		return RegisterResult{}, ErrInvalidRegistration
 	}
+	var moduleIDs []uuid.UUID
+	if s.registry != nil {
+		var err error
+		moduleIDs, err = s.registry.DefaultModuleIDs(ctx)
+		if err != nil {
+			return RegisterResult{}, err
+		}
+	}
 
 	transaction, err := s.startRegistration(ctx, spec)
 	if err != nil {
 		return RegisterResult{}, err
 	}
 
-	credentialID, err := s.prepareRegistration(ctx, transaction, spec)
+	credentialID, err := s.prepareRegistration(ctx, transaction, spec, moduleIDs)
 	if err != nil {
 		s.abortRegistration(ctx, transaction.ID, err)
 		return RegisterResult{}, err
@@ -132,10 +147,12 @@ func (s *Service) Register(ctx context.Context, spec RegisterSpec) (RegisterResu
 		return RegisterResult{}, err
 	}
 	if authCommitted && s.workspaceAdapter != nil {
-		// Workspace provisioning is idempotent. Registration has already reached
-		// its durable commit decision, so a temporarily unavailable workspace
-		// service must not turn that commit into an HTTP failure.
-		_ = s.workspaceAdapter.EnsurePersonal(context.WithoutCancel(ctx), transaction.UserID, transaction.UserID, spec.Profile.DisplayName)
+		_ = s.workspaceAdapter.EnsurePersonal(
+			context.WithoutCancel(ctx),
+			transaction.UserID,
+			transaction.UserID,
+			spec.Profile.DisplayName,
+		)
 	}
 	return s.registrationResult(ctx, transaction.UserID, spec.RememberMe, authCommitted), nil
 }
@@ -173,6 +190,7 @@ func (s *Service) prepareRegistration(
 	ctx context.Context,
 	transaction RegistrationTransaction,
 	spec RegisterSpec,
+	moduleIDs []uuid.UUID,
 ) (uuid.UUID, error) {
 	var credentialID uuid.UUID
 	prepareErrors := fanOut(
@@ -194,7 +212,7 @@ func (s *Service) prepareRegistration(
 			if s.accessAdapter == nil {
 				return nil
 			}
-			return s.accessAdapter.PrepareRegistration(ctx, transaction.ID, transaction.UserID)
+			return s.accessAdapter.PrepareRegistration(ctx, transaction.ID, transaction.UserID, moduleIDs)
 		},
 	)
 	return credentialID, errors.Join(prepareErrors...)

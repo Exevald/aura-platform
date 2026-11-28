@@ -22,5 +22,14 @@ func (h *handler) ListApps(context.Context, api.ListAppsRequestObject) (api.List
 }
 
 func toAPI(v app.App) api.App {
-	return api.App{Id: openapi_types.UUID(v.ID), Code: v.Code, Name: v.Name, FrontendRoute: v.FrontendRoute, BackendTarget: v.BackendTarget, DefaultEnabled: v.DefaultEnabled}
+	return api.App{
+		Id:                openapi_types.UUID(v.ID),
+		Code:              v.Code,
+		Name:              v.Name,
+		FrontendRoute:     v.FrontendRoute,
+		BackendTarget:     v.BackendTarget,
+		DefaultEnabled:    v.DefaultEnabled,
+		WorkspaceRequired: v.WorkspaceRequired,
+		PublicRoutes:      append([]string{}, v.PublicRoutes...),
+	}
 }

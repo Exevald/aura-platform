@@ -25,7 +25,7 @@ type Recovery struct {
 type Dependencies struct {
 	UserAddress        string        `envconfig:"user_address" default:"user-service:8081"`
 	FilestorageAddress string        `envconfig:"filestorage_address" default:"filestorage-service:8081"`
-	ModuleID           string        `envconfig:"module_id" default:"b8547c76-51fd-4f7c-9c68-8f30c84f61cb"`
+	AppRegAddress      string        `envconfig:"appreg_address" default:"appreg-service:8081"`
 	Timeout            time.Duration `envconfig:"timeout" default:"5s"`
 }
 
@@ -82,7 +82,7 @@ func (c Env) Validate() error {
 	if c.MySQL.Address == "" || c.MySQL.Database == "" || c.MySQL.User == "" || c.AMQP.URL == "" || c.AMQP.Queue == "" || c.HTTP.Address == "" || c.GRPC.Address == "" {
 		return errors.New("database, broker and server configuration must not be empty")
 	}
-	if c.Dependencies.UserAddress == "" || c.Dependencies.FilestorageAddress == "" || c.Dependencies.ModuleID == "" || c.Dependencies.Timeout <= 0 {
+	if c.Dependencies.UserAddress == "" || c.Dependencies.FilestorageAddress == "" || c.Dependencies.AppRegAddress == "" || c.Dependencies.Timeout <= 0 {
 		return errors.New("user dependency is invalid")
 	}
 	if c.Recovery.Interval <= 0 || c.Recovery.AttemptTimeout <= 0 || c.Recovery.MaxAttempts <= 0 {

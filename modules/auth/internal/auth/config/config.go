@@ -61,7 +61,7 @@ type Dependencies struct {
 
 type Cookie struct {
 	Name   string `envconfig:"name" default:"aura_session"`
-	Domain string `envconfig:"domain"`
+	Domain string `envconfig:"domain" default:"aura-platform.com"`
 	Secure bool   `envconfig:"secure" default:"true"`
 }
 

@@ -21,7 +21,9 @@ message SendMailResponse {
   bool created = 3;
 }
 
-message GetMailRequest { string mail_id = 1; }
+message GetMailRequest {
+  string mail_id = 1;
+}
 
 message MailResponse {
   string mail_id = 1;

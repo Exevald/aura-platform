@@ -61,6 +61,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		clients.sessions,
 		clients.workspaces,
 		clients.access,
+		clients.registry,
 	)
 	httpServer, err := newHTTPServer(logger, conf, svc)
 	if err != nil {
