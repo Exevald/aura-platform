@@ -111,7 +111,7 @@ func (s *ReleaseStore) Delete(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-func (*ReleaseStore) buildWhereCondition(spec service.ReleaseSpecification) (string, []any, error) {
+func (*ReleaseStore) buildWhereCondition(spec service.ReleaseSpecification) (condition string, args []any, err error) {
 	switch v := spec.(type) {
 	case service.ReleaseByID:
 		return "id = ?", []any{v.ID.String()}, nil

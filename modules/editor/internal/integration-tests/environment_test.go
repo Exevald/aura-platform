@@ -3,12 +3,15 @@ package integration_tests
 import (
 	"context"
 	"database/sql"
+	"net/http"
 	"testing"
 	"time"
 
 	"github.com/distributed-programming-2026/lib/integrationtest"
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/require"
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/wait"
 )
 
 type editorEnvironment struct {
@@ -27,6 +30,30 @@ func newEditorEnvironment(t *testing.T) editorEnvironment {
 	require.NoError(t, err)
 	_, err = env.StartBroker(ctx, "integration", "integration-password")
 	require.NoError(t, err)
+	_, err = env.StartMySQL(ctx, "appreg", "appreg-mysql", "integration-password")
+	require.NoError(t, err)
+	_, err = env.StartContainer(ctx, testcontainers.ContainerRequest{
+		Image:        "distributed-programming-appreg:integration",
+		ExposedPorts: []string{"8081/tcp", "8082/tcp"},
+		Networks:     []string{env.Network.Name},
+		NetworkAliases: map[string][]string{
+			env.Network.Name: {"appreg-service"},
+		},
+		Env: map[string]string{
+			"APPREG_CATALOGUE_PATH": "/config/apps.yaml",
+			"APPREG_MYSQL_ADDRESS":  "appreg-mysql:3306",
+			"APPREG_MYSQL_DATABASE": "appreg_test",
+			"APPREG_MYSQL_USER":     "appreg",
+			"APPREG_MYSQL_PASSWORD": "integration-password",
+			"APPREG_AMQP_URL":       "amqp://integration:integration-password@rabbitmq:5672/",
+			"APPREG_HTTP_ADDRESS":   ":8082",
+			"APPREG_GRPC_ADDRESS":   ":8081",
+		},
+		WaitingFor: wait.ForHTTP("/healthz").WithPort("8082/tcp").WithStatusCodeMatcher(func(status int) bool {
+			return status == http.StatusNoContent
+		}),
+	})
+	require.NoError(t, err, env.Logs.String())
 	service, err := env.StartService(
 		ctx,
 		"distributed-programming-editor:integration",

@@ -33,21 +33,26 @@ func TestServiceStartsAndAppliesMigrations(t *testing.T) {
 	require.Equal(t, "module_access", tableName)
 }
 
-func TestRegistrationDoesNotGrantModuleAccess(t *testing.T) {
+func TestRegistrationGrantsOnlyRequestedModuleAccess(t *testing.T) {
 	connection, err := grpc.NewClient(testEnv.conf.GRPC.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, connection.Close()) })
 	client := accessapi.NewModuleAccessServiceClient(connection)
-	transactionID, userID, moduleID := uuid.New(), uuid.New(), uuid.New()
+	transactionID, userID, moduleID, otherModuleID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 
 	_, err = client.PrepareModuleAccessRegistration(t.Context(), &accessapi.PrepareModuleAccessRegistrationRequest{
-		TransactionId: transactionID.String(), UserId: userID.String(), ModuleId: moduleID.String(),
+		TransactionId: transactionID.String(), UserId: userID.String(), ModuleIds: []string{moduleID.String()},
 	})
 	require.NoError(t, err)
 	_, err = client.CommitModuleAccessRegistration(t.Context(), &accessapi.RegistrationTransactionRequest{TransactionId: transactionID.String()})
 	require.NoError(t, err)
 	check, err := client.CheckModuleAccess(t.Context(), &accessapi.CheckModuleAccessRequest{
 		UserId: userID.String(), ModuleId: moduleID.String(),
+	})
+	require.NoError(t, err)
+	require.True(t, check.GetAllowed())
+	check, err = client.CheckModuleAccess(t.Context(), &accessapi.CheckModuleAccessRequest{
+		UserId: userID.String(), ModuleId: otherModuleID.String(),
 	})
 	require.NoError(t, err)
 	require.False(t, check.GetAllowed())

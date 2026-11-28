@@ -142,6 +142,7 @@ func (e *environment) startApplication(ctx context.Context, command string) (tes
 		prefix + "RELAY_PUBLISH_TIMEOUT":        e.conf.Relay.PublishTimeout.String(),
 		prefix + "DEPENDENCIES_SESSION_ADDRESS": "session:8081",
 		prefix + "DEPENDENCIES_TIMEOUT":         "5s",
+		prefix + "COOKIE_DOMAIN":                "",
 		prefix + "COOKIE_SECURE":                "false",
 	})
 }
