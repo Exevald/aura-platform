@@ -33,7 +33,8 @@ function ModulePicker({modules, selected, onSave}: {
                    onChange={() => toggle(module.id)}/><span><strong>{module.name}</strong></span>
         </label>)}
         </div>
-        <button className="secondary" onClick={() => onSave([...new Set(value)])} disabled={!changed}><Save size={16}/> Сохранить
+        <button className="secondary" onClick={() => onSave([...new Set(value)])} disabled={!changed}><Save
+            size={16}/> Сохранить
             доступы
         </button>
     </div>

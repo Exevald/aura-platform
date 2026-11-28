@@ -30,15 +30,21 @@ export function AuthPresenter() {
         }
         let active = true
         const revalidate = () => {
-            api.me().then(() => { if (active) finishSignIn() }).catch((reason: unknown) => {
+            api.me().then(() => {
+                if (active) finishSignIn()
+            }).catch((reason: unknown) => {
                 if (!active) return
                 if (!(reason instanceof ApiError && reason.status === 401)) setError(errorMessage(reason))
                 setCheckingSession(false)
             })
         }
-        const unsubscribe = sessionCoordinator.subscribe(event => { if (event === 'authenticated') finishSignIn() })
+        const unsubscribe = sessionCoordinator.subscribe(event => {
+            if (event === 'authenticated') finishSignIn()
+        })
         revalidate()
-        const onVisible = () => { if (document.visibilityState === 'visible') revalidate() }
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') revalidate()
+        }
         window.addEventListener('focus', revalidate)
         document.addEventListener('visibilitychange', onVisible)
         return () => {
@@ -58,10 +64,15 @@ export function AuthPresenter() {
             sessionCoordinator.publish('authenticated')
         } catch (reason: unknown) {
             setError(errorMessage(reason))
-        } finally { setBusy(false) }
+        } finally {
+            setBusy(false)
+        }
     }
 
     if (checkingSession) return <StateView title="Проверяем сессию…"/>
     return <AuthView registering={registering} busy={busy} error={error} onSubmit={submit}
-                     onToggleMode={() => { setRegistering(value => !value); setError('') }}/>
+                     onToggleMode={() => {
+                         setRegistering(value => !value);
+                         setError('')
+                     }}/>
 }

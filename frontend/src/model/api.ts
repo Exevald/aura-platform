@@ -1,4 +1,5 @@
 import {sessionCoordinator} from './session'
+import {publishModuleAccessDenied} from './moduleAccess'
 
 export type Profile = {
     userID: string
@@ -43,7 +44,17 @@ export type UserGroup = {
 export type ProductModule = { id: string; code: string; name: string; frontendRoute: string }
 export type GroupModuleAccess = { groupID: string; moduleIDs: string[] }
 export type ShortLink = { id: string; code: string; targetURL: string; shortPath: string; createdAt: string }
-export type Publication = { id: string; documentID: string; workspaceID: string; status: string; title: string; shortPath: string; failure: string; sourceVersion: number; deliveryStatus: string }
+export type Publication = {
+    id: string;
+    documentID: string;
+    workspaceID: string;
+    status: string;
+    title: string;
+    shortPath: string;
+    failure: string;
+    sourceVersion: number;
+    deliveryStatus: string
+}
 export type WorkspaceRole = 'owner' | 'editor' | 'viewer'
 export type Workspace = {
     id: string;
@@ -63,10 +74,48 @@ export type Notification = {
     read: boolean;
     createdAt: string
 }
-export type Calendar = { id:string; workspaceID:string; ownerUserID:string; name:string; timezone:string; createdAt:string; updatedAt:string }
-export type CalendarEvent = { id:string; calendarID:string; title:string; description:string; startsAt:string; endsAt:string; timezone:string; rrule?:string; attendees:Array<{userID?:string;email:string;status:'pending'|'accepted'|'declined'|'tentative'}>; reminders:Array<{minutesBefore:number;inApp:boolean;email:boolean}>; version:number; createdAt:string; updatedAt:string }
-export type Project = { id:string; workspaceID:string; name:string; createdAt:string; updatedAt:string }
-export type Task = { id:string; projectID:string; title:string; description:string; status:'todo'|'in_progress'|'done'; priority:'low'|'normal'|'high'; assigneeUserID?:string; dueAt?:string; syncToCalendar:boolean; calendarID?:string; calendarEventID?:string; timezone?:string; version:number; createdAt:string; updatedAt:string }
+export type Calendar = {
+    id: string;
+    workspaceID: string;
+    ownerUserID: string;
+    name: string;
+    timezone: string;
+    createdAt: string;
+    updatedAt: string
+}
+export type CalendarEvent = {
+    id: string;
+    calendarID: string;
+    title: string;
+    description: string;
+    startsAt: string;
+    endsAt: string;
+    timezone: string;
+    rrule?: string;
+    attendees: Array<{ userID?: string; email: string; status: 'pending' | 'accepted' | 'declined' | 'tentative' }>;
+    reminders: Array<{ minutesBefore: number; inApp: boolean; email: boolean }>;
+    version: number;
+    createdAt: string;
+    updatedAt: string
+}
+export type Project = { id: string; workspaceID: string; name: string; createdAt: string; updatedAt: string }
+export type Task = {
+    id: string;
+    projectID: string;
+    title: string;
+    description: string;
+    status: 'todo' | 'in_progress' | 'done';
+    priority: 'low' | 'normal' | 'high';
+    assigneeUserID?: string;
+    dueAt?: string;
+    syncToCalendar: boolean;
+    calendarID?: string;
+    calendarEventID?: string;
+    timezone?: string;
+    version: number;
+    createdAt: string;
+    updatedAt: string
+}
 
 export type Registration = {
     login: string
@@ -98,6 +147,7 @@ async function request<T>(url: string, init?: RequestInit, responseType: 'json' 
             fields?: Record<string, string>
         }
         if (response.status === 401 && !url.startsWith('/api/public/')) sessionCoordinator.publish('logged-out')
+        if (response.status === 403 && body.message === 'module access denied') publishModuleAccessDenied(url)
         const fieldMessage = body.fields ? Object.entries(body.fields).map(([field, reason]) => `${field}: ${reason}`).join('; ') : ''
         throw new ApiError(response.status, fieldMessage || body.message || 'Ошибка запроса', body.fields)
     }
@@ -194,16 +244,44 @@ export const api = {
         email: boolean
     }>('/api/notifications/v1/preferences', {method: 'PUT', body: JSON.stringify(value)}),
     calendars: () => request<Calendar[]>('/api/calendar/v1/calendars'),
-    createCalendar: (name:string, timezone:string) => request<Calendar>('/api/calendar/v1/calendars',{method:'POST',body:JSON.stringify({name,timezone})}),
-    deleteCalendar: (id:string) => request(`/api/calendar/v1/calendars/${id}`,{method:'DELETE'}),
-    calendarEvents: (calendarID:string) => request<CalendarEvent[]>(`/api/calendar/v1/calendars/${calendarID}/events`),
-    createCalendarEvent: (calendarID:string,value:Pick<CalendarEvent,'title'|'description'|'startsAt'|'endsAt'|'timezone'|'attendees'|'reminders'> & {rrule?:string}) => request<CalendarEvent>(`/api/calendar/v1/calendars/${calendarID}/events`,{method:'POST',body:JSON.stringify(value)}),
-    deleteCalendarEvent: (id:string) => request(`/api/calendar/v1/events/${id}`,{method:'DELETE'}),
+    createCalendar: (name: string, timezone: string) => request<Calendar>('/api/calendar/v1/calendars', {
+        method: 'POST',
+        body: JSON.stringify({name, timezone})
+    }),
+    deleteCalendar: (id: string) => request(`/api/calendar/v1/calendars/${id}`, {method: 'DELETE'}),
+    calendarEvents: (calendarID: string) => request<CalendarEvent[]>(`/api/calendar/v1/calendars/${calendarID}/events`),
+    createCalendarEvent: (calendarID: string, value: Pick<CalendarEvent, 'title' | 'description' | 'startsAt' | 'endsAt' | 'timezone' | 'attendees' | 'reminders'> & {
+        rrule?: string
+    }) => request<CalendarEvent>(`/api/calendar/v1/calendars/${calendarID}/events`, {
+        method: 'POST',
+        body: JSON.stringify(value)
+    }),
+    deleteCalendarEvent: (id: string) => request(`/api/calendar/v1/events/${id}`, {method: 'DELETE'}),
     projects: () => request<Project[]>('/api/planner/v1/projects'),
-    createProject: (name:string) => request<Project>('/api/planner/v1/projects',{method:'POST',body:JSON.stringify({name})}),
-    deleteProject: (id:string) => request(`/api/planner/v1/projects/${id}`,{method:'DELETE'}),
-    tasks: (projectID:string) => request<Task[]>(`/api/planner/v1/projects/${projectID}/tasks`),
-    createTask: (projectID:string,value:Pick<Task,'title'|'description'|'status'|'priority'|'syncToCalendar'> & Partial<Pick<Task,'assigneeUserID'|'dueAt'|'calendarID'|'timezone'>>) => request<Task>(`/api/planner/v1/projects/${projectID}/tasks`,{method:'POST',body:JSON.stringify(value)}),
-    updateTask: (value:Task) => request<Task>(`/api/planner/v1/tasks/${value.id}`,{method:'PUT',body:JSON.stringify({title:value.title,description:value.description,status:value.status,priority:value.priority,assigneeUserID:value.assigneeUserID,dueAt:value.dueAt,syncToCalendar:value.syncToCalendar,calendarID:value.calendarID,timezone:value.timezone,version:value.version})}),
-    deleteTask: (id:string) => request(`/api/planner/v1/tasks/${id}`,{method:'DELETE'}),
+    createProject: (name: string) => request<Project>('/api/planner/v1/projects', {
+        method: 'POST',
+        body: JSON.stringify({name})
+    }),
+    deleteProject: (id: string) => request(`/api/planner/v1/projects/${id}`, {method: 'DELETE'}),
+    tasks: (projectID: string) => request<Task[]>(`/api/planner/v1/projects/${projectID}/tasks`),
+    createTask: (projectID: string, value: Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'syncToCalendar'> & Partial<Pick<Task, 'assigneeUserID' | 'dueAt' | 'calendarID' | 'timezone'>>) => request<Task>(`/api/planner/v1/projects/${projectID}/tasks`, {
+        method: 'POST',
+        body: JSON.stringify(value)
+    }),
+    updateTask: (value: Task) => request<Task>(`/api/planner/v1/tasks/${value.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+            title: value.title,
+            description: value.description,
+            status: value.status,
+            priority: value.priority,
+            assigneeUserID: value.assigneeUserID,
+            dueAt: value.dueAt,
+            syncToCalendar: value.syncToCalendar,
+            calendarID: value.calendarID,
+            timezone: value.timezone,
+            version: value.version
+        })
+    }),
+    deleteTask: (id: string) => request(`/api/planner/v1/tasks/${id}`, {method: 'DELETE'}),
 }

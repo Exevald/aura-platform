@@ -88,6 +88,7 @@ export function ShellPresenter() {
         location.reload()
     }
 
-    return <ShellView profile={profile} setProfile={setProfile} onLogout={logout} workspaces={workspaces} modules={modules()}
+    return <ShellView profile={profile} setProfile={setProfile} onLogout={logout} workspaces={workspaces}
+                      modules={modules()}
                       workspaceID={workspaceID} onSelectWorkspace={selectWorkspace}/>
 }

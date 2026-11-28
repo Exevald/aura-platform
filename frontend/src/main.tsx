@@ -9,9 +9,10 @@ import '@fontsource/manrope/700.css'
 import '@fontsource/jetbrains-mono/400.css'
 import './styles.css'
 import './access.css'
-import {setCatalogue, type CatalogueModule} from './model/hosts'
+import {type CatalogueModule, setCatalogue} from './model/hosts'
 
 const root = createRoot(document.getElementById('root')!)
+
 function isCatalogueModule(value: unknown): value is CatalogueModule {
     return value !== null && typeof value === 'object' &&
         'id' in value && typeof value.id === 'string' &&
@@ -21,6 +22,7 @@ function isCatalogueModule(value: unknown): value is CatalogueModule {
         value.frontendRoute.startsWith('/') && !value.frontendRoute.startsWith('//') &&
         'defaultEnabled' in value && typeof value.defaultEnabled === 'boolean'
 }
+
 fetch('/api/apps/v1/apps').then(async response => {
     if (!response.ok) throw new Error('App registry unavailable')
     const catalogue: unknown = await response.json()

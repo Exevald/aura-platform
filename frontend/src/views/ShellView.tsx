@@ -1,22 +1,15 @@
 import {useEffect, useState} from 'react'
-import {
-    Bell,
-    Globe2,
-    LayoutDashboard,
-    LogOut,
-    Menu,
-    Moon,
-    Sun,
-    UserRound,
-    Users,
-    X
-} from 'lucide-react'
+import {Bell, Globe2, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound, Users, X} from 'lucide-react'
 import {Outlet, useLocation} from 'react-router-dom'
 import type {Profile, Workspace} from '../model/api'
 import {ProductLink} from '../components/ProductLink'
 import type {CatalogueModule} from '../model/hosts'
 
-export type ShellContext = { profile: Profile; setProfile: (profile: Profile) => void; modules: readonly CatalogueModule[] }
+export type ShellContext = {
+    profile: Profile;
+    setProfile: (profile: Profile) => void;
+    modules: readonly CatalogueModule[]
+}
 
 type Props = ShellContext & {
     onLogout: () => void;

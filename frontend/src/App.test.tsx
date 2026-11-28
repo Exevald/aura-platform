@@ -18,8 +18,24 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 beforeEach(() => {
-    setCatalogue([{id: '1', code: 'editor', name: 'Редактор документов', frontendRoute: '/documents', defaultEnabled: true}])
-    vi.stubGlobal('location', {hostname: 'aura-platform.test', origin: 'http://aura-platform.test', protocol: 'http:', port: '', href: 'http://aura-platform.test/login', search: '', pathname: '/login', replace: vi.fn(), assign: vi.fn()})
+    setCatalogue([{
+        id: '1',
+        code: 'editor',
+        name: 'Редактор документов',
+        frontendRoute: '/documents',
+        defaultEnabled: true
+    }])
+    vi.stubGlobal('location', {
+        hostname: 'aura-platform.test',
+        origin: 'http://aura-platform.test',
+        protocol: 'http:',
+        port: '',
+        href: 'http://aura-platform.test/login',
+        search: '',
+        pathname: '/login',
+        replace: vi.fn(),
+        assign: vi.fn()
+    })
     const values = new Map<string, string>()
     vi.stubGlobal('localStorage', {
         getItem: (key: string) => values.get(key) ?? null,
@@ -161,4 +177,101 @@ test('clears the selected workspace on logout', async () => {
 
     fireEvent.click(screen.getByRole('button', {name: 'Выйти'}))
     await waitFor(() => expect(window.localStorage.getItem('aura-workspace-id')).toBeNull())
+})
+
+test.each([
+    ['/documents', '/api/editor/v1/documents'],
+    ['/documents/11111111-1111-4111-8111-111111111111', '/api/editor/v1/documents/11111111-1111-4111-8111-111111111111'],
+    ['/documents/new', '/api/editor/v1/documents'],
+    ['/shortlinks', '/api/shortlink/v1/links'],
+    ['/publications', '/api/publication/v1/releases'],
+    ['/calendar', '/api/calendar/v1/calendars'],
+    ['/planner', '/api/planner/v1/projects'],
+])('shows the shared access screen at %s', async (path, deniedURL) => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url === '/api/bff/v1/me') return Promise.resolve(jsonResponse(profile))
+        if (url === '/api/workspaces/v1/workspaces') return Promise.resolve(jsonResponse([workspace]))
+        if (url === deniedURL) return Promise.resolve(jsonResponse({message: 'module access denied'}, 403))
+        return Promise.resolve(jsonResponse([]))
+    }))
+
+    render(<MemoryRouter initialEntries={[path]}><App/></MemoryRouter>)
+
+    expect(await screen.findByRole('heading', {name: 'Нет доступа к модулю'})).toBeInTheDocument()
+    expect(screen.getByText('Попросите владельца группы включить модуль в настройках доступов.')).toBeInTheDocument()
+    expect(screen.getByRole('button', {name: 'На обзор'})).toBeInTheDocument()
+})
+
+test('does not replace a module page for another API denial or another 403', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url === '/api/bff/v1/me') return Promise.resolve(jsonResponse(profile))
+        if (url === '/api/workspaces/v1/workspaces') return Promise.resolve(jsonResponse([workspace]))
+        if (url === '/api/editor/v1/documents') return Promise.resolve(jsonResponse({message: 'module access denied'}, 403))
+        if (url === '/api/publication/v1/releases') return Promise.resolve(jsonResponse([]))
+        return Promise.resolve(jsonResponse({message: 'not found'}, 404))
+    }))
+    render(<MemoryRouter initialEntries={['/publications']}><App/></MemoryRouter>)
+
+    expect(await screen.findByRole('heading', {name: 'Публикации'})).toBeInTheDocument()
+    expect(await screen.findByText('У вас пока нет доступа к этому модулю. Попросите владельца группы включить его в настройках доступов.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', {name: 'Нет доступа к модулю'})).not.toBeInTheDocument()
+})
+
+test('shows the shared screen when access is revoked after the module loads', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url === '/api/bff/v1/me') return Promise.resolve(jsonResponse(profile))
+        if (url === '/api/workspaces/v1/workspaces') return Promise.resolve(jsonResponse([workspace]))
+        if (url === '/api/editor/v1/documents' && init?.method === 'POST') {
+            return Promise.resolve(jsonResponse({message: 'module access denied'}, 403))
+        }
+        if (url === '/api/editor/v1/documents') return Promise.resolve(jsonResponse([]))
+        return Promise.resolve(jsonResponse({message: 'not found'}, 404))
+    }))
+    render(<MemoryRouter initialEntries={['/documents']}><App/></MemoryRouter>)
+
+    await screen.findByRole('heading', {name: 'Документы'})
+    fireEvent.click(screen.getByRole('button', {name: 'Создать документ'}))
+
+    expect(await screen.findByRole('heading', {name: 'Нет доступа к модулю'})).toBeInTheDocument()
+})
+
+test('shows a regular error for a workspace 403 and clears module denial after navigation', async () => {
+    vi.stubGlobal('location', {
+        hostname: 'localhost',
+        origin: 'http://localhost',
+        protocol: 'http:',
+        port: '',
+        href: 'http://localhost/documents',
+        pathname: '/documents',
+        assign: vi.fn()
+    })
+    setCatalogue([
+        {id: '1', code: 'editor', name: 'Редактор документов', frontendRoute: '/documents', defaultEnabled: true},
+        {id: '2', code: 'shortlink', name: 'Короткие ссылки', frontendRoute: '/shortlinks', defaultEnabled: true},
+    ])
+    let editorError = {message: 'workspace access denied'}
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url === '/api/bff/v1/me') return Promise.resolve(jsonResponse(profile))
+        if (url === '/api/workspaces/v1/workspaces') return Promise.resolve(jsonResponse([workspace]))
+        if (url === '/api/editor/v1/documents') return Promise.resolve(jsonResponse(editorError, 403))
+        if (url === '/api/shortlink/v1/links') return Promise.resolve(jsonResponse([]))
+        return Promise.resolve(jsonResponse({message: 'not found'}, 404))
+    }))
+    render(<MemoryRouter initialEntries={['/documents']}><App/></MemoryRouter>)
+
+    expect(await screen.findByRole('heading', {name: 'workspace access denied'})).toBeInTheDocument()
+    expect(screen.queryByRole('heading', {name: 'Нет доступа к модулю'})).not.toBeInTheDocument()
+
+    editorError = {message: 'module access denied'}
+    fireEvent.click(screen.getByRole('link', {name: 'Короткие ссылки'}))
+    expect(await screen.findByRole('heading', {name: 'Короткие ссылки'})).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', {name: 'Редактор документов'}))
+    expect(await screen.findByRole('heading', {name: 'Нет доступа к модулю'})).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', {name: 'Короткие ссылки'}))
+    expect(await screen.findByRole('heading', {name: 'Короткие ссылки'})).toBeInTheDocument()
+    expect(screen.queryByRole('heading', {name: 'Нет доступа к модулю'})).not.toBeInTheDocument()
 })

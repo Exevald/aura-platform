@@ -13,8 +13,18 @@ const group: UserGroup = {
 }
 
 const modules: ProductModule[] = [
-    {id: '00000000-0000-4000-8000-000000000001', code: 'editor', name: 'Редактор документов', frontendRoute: '/documents'},
-    {id: '00000000-0000-4000-8000-000000000002', code: 'shortlink', name: 'Короткие ссылки', frontendRoute: '/shortlinks'},
+    {
+        id: '00000000-0000-4000-8000-000000000001',
+        code: 'editor',
+        name: 'Редактор документов',
+        frontendRoute: '/documents'
+    },
+    {
+        id: '00000000-0000-4000-8000-000000000002',
+        code: 'shortlink',
+        name: 'Короткие ссылки',
+        frontendRoute: '/shortlinks'
+    },
 ]
 
 afterEach(cleanup)
@@ -60,7 +70,10 @@ test('allows the owner to assign a module before adding members', () => {
 test('sends unique module IDs when existing access data contains duplicates', () => {
     const onSetModules = vi.fn()
     render(<GroupsView groups={[group]} modules={modules}
-                       accesses={[{groupID: group.id, moduleIDs: [modules[0].id, modules[0].id, modules[1].id, modules[1].id]}]}
+                       accesses={[{
+                           groupID: group.id,
+                           moduleIDs: [modules[0].id, modules[0].id, modules[1].id, modules[1].id]
+                       }]}
                        error="" onCreate={vi.fn()} onRename={vi.fn()} onDelete={vi.fn()} onAdd={vi.fn()}
                        onRemove={vi.fn()} onSetModules={onSetModules}/>)
 
