@@ -8,13 +8,66 @@ Markdown и вложений, короткую ссылку Shortlink и уве�
 
 `api/workflow/publication.proto` описывает Temporal workflow `Publish`/`Unpublish`, activities, task queue, таймауты и
 retry. `protoc-gen-go-temporal` генерирует типизированный клиент и регистрацию worker. Бизнес-порядок и компенсация
-находятся в `internal/publication/app/flow/workflow.go`.
+находятся в `internal/publication/app/workflow/publish.go` и `internal/publication/app/workflow/unpublish.go`.
 
-```text
-Publish:   ExportSnapshot → CreateShortLink → Activate → NotifyMembers
-                           при ошибке до Activate: DeleteShortLink → DeleteSnapshot
-Unpublish: Close → DeleteShortLink → DeleteSnapshot
+```mermaid
+sequenceDiagram
+    actor User as Пользователь
+    participant API as Publication API
+    participant Temporal
+    participant WF as Publish workflow
+    participant Activities
+
+    User->>API: POST /releases
+    API->>Temporal: PublishAsync(release ID)
+    Temporal-->>API: workflow запущен
+    API-->>User: HTTP 202
+    Temporal->>WF: Execute
+    WF->>Activities: ExportSnapshot
+    alt Ошибка ExportSnapshot
+        Activities-->>WF: ошибка
+        WF->>Activities: DeleteSnapshot
+        WF-->>Temporal: ошибка публикации (и очистки, если была)
+    else Экспорт завершён
+        Activities-->>WF: снимок
+        WF->>Activities: CreateShortLink
+        alt Ошибка CreateShortLink
+            Activities-->>WF: ошибка
+            WF->>Activities: DeleteShortLink
+            WF->>Activities: DeleteSnapshot
+            WF-->>Temporal: ошибка публикации (и очистки, если была)
+        else Ссылка создана
+            Activities-->>WF: ссылка
+            WF->>Activities: Activate
+            alt Ошибка Activate
+                Activities-->>WF: ошибка
+                WF->>Activities: DeleteShortLink
+                WF->>Activities: DeleteSnapshot
+                WF-->>Temporal: ошибка публикации (и очистки, если была)
+            else Публикация активна
+                Activities-->>WF: готово
+                WF->>Activities: NotifyMembers
+                alt Ошибка NotifyMembers
+                    Activities-->>WF: ошибка
+                    WF->>Activities: MarkNotificationFailed
+                    alt Статус доставки сохранён
+                        Activities-->>WF: готово
+                        WF-->>Temporal: успех
+                    else Ошибка MarkNotificationFailed
+                        Activities-->>WF: ошибка
+                        WF-->>Temporal: ошибка уведомления и статуса
+                    end
+                else Уведомления отправлены
+                    Activities-->>WF: готово
+                    WF-->>Temporal: успех
+                end
+            end
+        end
+    end
 ```
+
+`Unpublish`: Close → DeleteShortLink → DeleteSnapshot. При ошибке удаления ссылки во время компенсации `Publish` очистка
+всё равно пытается удалить снимок и возвращает обе ошибки.
 
 После `Activate` страница уже доступна. Ошибка уведомлений не отменяет публикацию: статус доставки становится `failed`.
 Идемпотентность запуска задаёт заголовок `Idempotency-Key`; Temporal workflow ID и Shortlink ID также стабильны для

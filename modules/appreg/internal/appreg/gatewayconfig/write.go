@@ -11,16 +11,16 @@ func Write(path string, data []byte) error {
 		return err
 	}
 	defer os.Remove(file.Name())
-	if err := file.Chmod(0o644); err != nil {
+	if err2 := file.Chmod(0o644); err2 != nil {
 		_ = file.Close()
-		return err
+		return err2
 	}
-	if _, err := file.Write(data); err != nil {
+	if _, err2 := file.Write(data); err2 != nil {
 		_ = file.Close()
-		return err
+		return err2
 	}
-	if err := file.Close(); err != nil {
-		return err
+	if err2 := file.Close(); err2 != nil {
+		return err2
 	}
 	return os.Rename(file.Name(), path)
 }

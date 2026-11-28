@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"publication/internal/publication/app/service"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +11,7 @@ import (
 
 	"publication/internal/publication/app/adapter"
 	"publication/internal/publication/app/model"
+	"publication/internal/publication/app/service"
 )
 
 type ReleaseSteps struct {
@@ -27,7 +27,7 @@ type ReleaseSteps struct {
 }
 
 func (s *ReleaseSteps) ExportSnapshot(ctx context.Context, id uuid.UUID) (int64, error) {
-	r, err := s.ReleaseStorage.Get(ctx, id)
+	r, err := s.ReleaseStorage.Get(ctx, service.ReleaseByID{ID: id})
 	if err != nil {
 		return 0, err
 	}
@@ -79,13 +79,13 @@ func (s *ReleaseSteps) ExportSnapshot(ctx context.Context, id uuid.UUID) (int64,
 		content = strings.ReplaceAll(content, old, "/p/"+id.String()+"/assets/"+file.FileID.String())
 	}
 	r.Title, r.Content, r.SourceVersion = snapshot.Title, content, snapshot.Version
-	_, err = s.ReleaseStorage.Store(ctx, r)
+	err = service.StoreRelease(ctx, s.ReleaseStorage, r)
 
 	return snapshot.Version, err
 }
 
 func (s *ReleaseSteps) CreateShortLink(ctx context.Context, id uuid.UUID) (linkID uuid.UUID, shortPath string, err error) {
-	r, err := s.ReleaseStorage.Get(ctx, id)
+	r, err := s.ReleaseStorage.Get(ctx, service.ReleaseByID{ID: id})
 	if err != nil {
 		return uuid.Nil(), "", err
 	}
@@ -97,12 +97,12 @@ func (s *ReleaseSteps) CreateShortLink(ctx context.Context, id uuid.UUID) (linkI
 		return uuid.Nil(), "", err
 	}
 	r.LinkID, r.ShortPath = linkID, shortPath
-	_, err = s.ReleaseStorage.Store(ctx, r)
+	err = service.StoreRelease(ctx, s.ReleaseStorage, r)
 	return linkID, shortPath, err
 }
 
 func (s *ReleaseSteps) Activate(ctx context.Context, id uuid.UUID) error {
-	r, err := s.ReleaseStorage.Get(ctx, id)
+	r, err := s.ReleaseStorage.Get(ctx, service.ReleaseByID{ID: id})
 	if err != nil {
 		return err
 	}
@@ -114,12 +114,12 @@ func (s *ReleaseSteps) Activate(ctx context.Context, id uuid.UUID) error {
 	}
 	r.Status = model.ReleaseActive
 	r.PublishedAt = time.Now().UTC()
-	_, err = s.ReleaseStorage.Store(ctx, r)
+	err = service.StoreRelease(ctx, s.ReleaseStorage, r)
 	return err
 }
 
 func (s *ReleaseSteps) NotifyMembers(ctx context.Context, id uuid.UUID) error {
-	r, err := s.ReleaseStorage.Get(ctx, id)
+	r, err := s.ReleaseStorage.Get(ctx, service.ReleaseByID{ID: id})
 	if err != nil {
 		return err
 	}
@@ -136,12 +136,12 @@ func (s *ReleaseSteps) NotifyMembers(ctx context.Context, id uuid.UUID) error {
 		}
 	}
 	r.DeliveryStatus = "sent"
-	_, err = s.ReleaseStorage.Store(ctx, r)
+	err = service.StoreRelease(ctx, s.ReleaseStorage, r)
 	return err
 }
 
 func (s *ReleaseSteps) MarkNotificationFailed(ctx context.Context, id uuid.UUID) error {
-	r, err := s.ReleaseStorage.Get(ctx, id)
+	r, err := s.ReleaseStorage.Get(ctx, service.ReleaseByID{ID: id})
 	if err != nil {
 		return err
 	}
@@ -149,12 +149,12 @@ func (s *ReleaseSteps) MarkNotificationFailed(ctx context.Context, id uuid.UUID)
 		return nil
 	}
 	r.DeliveryStatus = "failed"
-	_, err = s.ReleaseStorage.Store(ctx, r)
+	err = service.StoreRelease(ctx, s.ReleaseStorage, r)
 	return err
 }
 
 func (s *ReleaseSteps) Close(ctx context.Context, id uuid.UUID) error {
-	r, err := s.ReleaseStorage.Get(ctx, id)
+	r, err := s.ReleaseStorage.Get(ctx, service.ReleaseByID{ID: id})
 	if err != nil {
 		return err
 	}
@@ -162,12 +162,12 @@ func (s *ReleaseSteps) Close(ctx context.Context, id uuid.UUID) error {
 		return nil
 	}
 	r.Status = model.ReleaseClosing
-	_, err = s.ReleaseStorage.Store(ctx, r)
+	err = service.StoreRelease(ctx, s.ReleaseStorage, r)
 	return err
 }
 
 func (s *ReleaseSteps) DeleteShortLink(ctx context.Context, id uuid.UUID) error {
-	_, err := s.ReleaseStorage.Get(ctx, id)
+	_, err := s.ReleaseStorage.Get(ctx, service.ReleaseByID{ID: id})
 	if errors.Is(err, service.ErrNotFound) {
 		return nil
 	}
@@ -178,7 +178,7 @@ func (s *ReleaseSteps) DeleteShortLink(ctx context.Context, id uuid.UUID) error 
 }
 
 func (s *ReleaseSteps) DeleteSnapshot(ctx context.Context, id uuid.UUID) error {
-	r, err := s.ReleaseStorage.Get(ctx, id)
+	r, err := s.ReleaseStorage.Get(ctx, service.ReleaseByID{ID: id})
 	if err != nil {
 		return err
 	}
@@ -195,7 +195,7 @@ func (s *ReleaseSteps) DeleteSnapshot(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	for range 3 {
-		r, err = s.ReleaseStorage.Get(ctx, id)
+		r, err = s.ReleaseStorage.Get(ctx, service.ReleaseByID{ID: id})
 		if err != nil {
 			return err
 		}
@@ -207,7 +207,7 @@ func (s *ReleaseSteps) DeleteSnapshot(ctx context.Context, id uuid.UUID) error {
 		default:
 			return nil
 		}
-		_, err = s.ReleaseStorage.Store(ctx, r)
+		err = service.StoreRelease(ctx, s.ReleaseStorage, r)
 		if errors.Is(err, service.ErrConflict) {
 			continue
 		}

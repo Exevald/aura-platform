@@ -232,8 +232,7 @@ test('shows the shared screen when access is revoked after the module loads', as
     }))
     render(<MemoryRouter initialEntries={['/documents']}><App/></MemoryRouter>)
 
-    await screen.findByRole('heading', {name: 'Документы'})
-    fireEvent.click(screen.getByRole('button', {name: 'Создать документ'}))
+    fireEvent.click(await screen.findByRole('button', {name: 'Создать документ'}))
 
     expect(await screen.findByRole('heading', {name: 'Нет доступа к модулю'})).toBeInTheDocument()
 })

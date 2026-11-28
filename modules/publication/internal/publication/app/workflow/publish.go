@@ -14,22 +14,11 @@ type publish struct {
 	*workflowapi.PublishWorkflowInput
 }
 
-type unpublish struct {
-	*workflowapi.UnpublishWorkflowInput
-}
-
 func (*Workflows) Publish(
 	_ workflow.Context,
 	input *workflowapi.PublishWorkflowInput,
 ) (workflowapi.PublishWorkflow, error) {
 	return &publish{input}, nil
-}
-
-func (*Workflows) Unpublish(
-	_ workflow.Context,
-	input *workflowapi.UnpublishWorkflowInput,
-) (workflowapi.UnpublishWorkflow, error) {
-	return &unpublish{input}, nil
 }
 
 func (w *publish) Execute(ctx workflow.Context) (*workflowapi.PublishResponse, error) {
@@ -51,27 +40,12 @@ func (w *publish) Execute(ctx workflow.Context) (*workflowapi.PublishResponse, e
 	return &workflowapi.PublishResponse{Id: id.Id}, nil
 }
 
-func (w *unpublish) Execute(ctx workflow.Context) (*workflowapi.UnpublishResponse, error) {
-	id := &workflowapi.ReleaseID{Id: w.Req.Id}
-	if _, err := workflowapi.Close(ctx, id); err != nil {
-		return nil, err
-	}
-	if _, err := workflowapi.DeleteShortLink(ctx, id); err != nil {
-		return nil, err
-	}
-	if _, err := workflowapi.DeleteSnapshot(ctx, id); err != nil {
-		return nil, err
-	}
-	return &workflowapi.UnpublishResponse{Id: id.Id}, nil
-}
-
 func compensate(ctx workflow.Context, id *workflowapi.ReleaseID, link bool) error {
 	ctx, _ = workflow.NewDisconnectedContext(ctx)
+	var linkErr error
 	if link {
-		if _, err := workflowapi.DeleteShortLink(ctx, id); err != nil {
-			return err
-		}
+		_, linkErr = workflowapi.DeleteShortLink(ctx, id)
 	}
-	_, err := workflowapi.DeleteSnapshot(ctx, id)
-	return err
+	_, snapshotErr := workflowapi.DeleteSnapshot(ctx, id)
+	return errors.Join(linkErr, snapshotErr)
 }

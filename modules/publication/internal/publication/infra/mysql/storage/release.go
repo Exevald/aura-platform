@@ -3,31 +3,37 @@ package storage
 import (
 	"context"
 	"database/sql"
-	"errors"
+	stderrors "errors"
 	"fmt"
-	"publication/internal/publication/app/service"
 	"time"
 	"uuid"
 
-	"publication/internal/publication/app/model"
-
 	sdkmysql "github.com/distributed-programming-2026/go-sdk/pkg/mysql"
+	"github.com/pkg/errors"
+
+	"publication/internal/publication/app/model"
+	"publication/internal/publication/app/service"
 )
 
 type ReleaseStore struct{ Client sdkmysql.ClientContext }
 
-func (s *ReleaseStore) Get(ctx context.Context, id uuid.UUID) (model.Release, error) {
+func (s *ReleaseStore) Get(ctx context.Context, spec service.ReleaseSpecification) (model.Release, error) {
 	const query = `
 		SELECT id, owner_user_id, workspace_id, document_id, idempotency_key,
 			expected_version, source_version, title, content, status, link_id,
 			short_path, failure, delivery_status, created_at, published_at, revision
 		FROM publication_release
-		WHERE id = ?
+		WHERE
 	`
+	where, args, err := s.buildWhereCondition(spec)
+	if err != nil {
+		return model.Release{}, err
+	}
+
 	var row releaseRow
-	err := s.Client.GetContext(ctx, "publication.release.get", &row, query, id.String())
-	if errors.Is(err, sql.ErrNoRows) {
-		return model.Release{}, service.ErrNotFound
+	err = s.Client.GetContext(ctx, "publication.release.get", &row, query+where, args...)
+	if stderrors.Is(err, sql.ErrNoRows) {
+		return model.Release{}, errors.WithStack(service.ErrNotFound)
 	}
 	if err != nil {
 		return model.Release{}, err
@@ -35,7 +41,7 @@ func (s *ReleaseStore) Get(ctx context.Context, id uuid.UUID) (model.Release, er
 	return row.toModel()
 }
 
-func (s *ReleaseStore) Store(ctx context.Context, r model.Release) (model.Release, error) {
+func (s *ReleaseStore) Store(ctx context.Context, r model.Release) error {
 	const query = `
 		INSERT INTO publication_release (
 			id, owner_user_id, workspace_id, document_id, idempotency_key,
@@ -85,28 +91,18 @@ func (s *ReleaseStore) Store(ctx context.Context, r model.Release) (model.Releas
 		r.Revision+1,
 	)
 	if err != nil {
-		return model.Release{}, err
+		return err
 	}
 	if r.Revision > 0 {
 		rows, err2 := result.RowsAffected()
 		if err2 != nil {
-			return model.Release{}, err2
+			return err2
 		}
 		if rows == 0 {
-			return model.Release{}, service.ErrConflict
+			return service.ErrConflict
 		}
 	}
-	if r.Revision == 0 {
-		return s.byIdempotency(ctx, r.OwnerID, r.IdempotencyKey)
-	}
-	stored, err := s.Get(ctx, r.ID)
-	if err != nil {
-		return model.Release{}, err
-	}
-	if stored.Revision != r.Revision+1 {
-		return model.Release{}, service.ErrConflict
-	}
-	return stored, nil
+	return nil
 }
 
 func (s *ReleaseStore) Delete(ctx context.Context, id uuid.UUID) error {
@@ -115,20 +111,15 @@ func (s *ReleaseStore) Delete(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-func (s *ReleaseStore) byIdempotency(ctx context.Context, owner uuid.UUID, key string) (model.Release, error) {
-	const query = `
-		SELECT id, owner_user_id, workspace_id, document_id, idempotency_key,
-			expected_version, source_version, title, content, status, link_id,
-			short_path, failure, delivery_status, created_at, published_at, revision
-		FROM publication_release
-		WHERE owner_user_id = ? AND idempotency_key = ?
-	`
-	var row releaseRow
-	err := s.Client.GetContext(ctx, "publication.release.idempotency", &row, query, owner.String(), key)
-	if err != nil {
-		return model.Release{}, err
+func (*ReleaseStore) buildWhereCondition(spec service.ReleaseSpecification) (string, []any, error) {
+	switch v := spec.(type) {
+	case service.ReleaseByID:
+		return "id = ?", []any{v.ID.String()}, nil
+	case service.ReleaseByIdempotency:
+		return "owner_user_id = ? AND idempotency_key = ?", []any{v.OwnerID.String(), v.Key}, nil
+	default:
+		return "", nil, fmt.Errorf("unsupported release specification %T", spec)
 	}
-	return row.toModel()
 }
 
 type releaseRow struct {

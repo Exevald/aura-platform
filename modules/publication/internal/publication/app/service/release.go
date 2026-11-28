@@ -2,14 +2,15 @@ package service
 
 import (
 	"context"
-	"errors"
-	"publication/internal/publication/app/adapter"
-
-	workflowapi "publication/api/workflow"
-	"publication/internal/publication/app/model"
+	stderrors "errors"
 	"uuid"
 
+	"github.com/pkg/errors"
 	"go.temporal.io/api/serviceerror"
+
+	workflowapi "publication/api/workflow"
+	"publication/internal/publication/app/adapter"
+	"publication/internal/publication/app/model"
 )
 
 var ErrInvalidRequest = errors.New("invalid publication request")
@@ -17,9 +18,22 @@ var ErrIdempotencyConflict = errors.New("idempotency key belongs to another requ
 var ErrNotFound = errors.New("publication not found")
 var ErrConflict = errors.New("publication was changed concurrently")
 
+type ReleaseSpecification interface {
+	releaseSpecification()
+}
+
+type ReleaseByID struct {
+	ID uuid.UUID
+}
+
+type ReleaseByIdempotency struct {
+	OwnerID uuid.UUID
+	Key     string
+}
+
 type ReleaseStorage interface {
-	Get(context.Context, uuid.UUID) (model.Release, error)
-	Store(context.Context, model.Release) (model.Release, error)
+	Get(context.Context, ReleaseSpecification) (model.Release, error)
+	Store(context.Context, model.Release) error
 	Delete(context.Context, uuid.UUID) error
 }
 
@@ -66,13 +80,54 @@ func NewReleases(
 	}
 }
 
-func (s *Releases) Create(ctx context.Context, owner, workspace, document uuid.UUID, key string, version int64) (model.Release, error) {
-	if owner == uuid.Nil() || workspace == uuid.Nil() || document == uuid.Nil() || key == "" || len(key) > 255 || version < 1 {
-		return model.Release{}, ErrInvalidRequest
+func StoreRelease(ctx context.Context, storage ReleaseStorage, r model.Release) error {
+	if err := storage.Store(ctx, r); err != nil {
+		return err
 	}
-	r, err := s.releaseStorage.Store(ctx, model.Release{ID: uuid.New(), OwnerID: owner, WorkspaceID: workspace, DocumentID: document, IdempotencyKey: key, ExpectedVersion: version, Status: model.ReleasePending})
+	if r.Revision == 0 {
+		return nil
+	}
+	stored, err := storage.Get(ctx, ReleaseByID{ID: r.ID})
 	if err != nil {
-		return r, err
+		return err
+	}
+	if stored.Revision != r.Revision+1 {
+		return ErrConflict
+	}
+	return nil
+}
+
+func (s *Releases) Create(ctx context.Context, owner, workspace, document uuid.UUID, key string, version int64) (model.Release, error) {
+	if owner == uuid.Nil() ||
+		workspace == uuid.Nil() ||
+		document == uuid.Nil() ||
+		key == "" ||
+		len(key) > 255 ||
+		version < 1 {
+		return model.Release{}, errors.WithStack(ErrInvalidRequest)
+	}
+	spec := ReleaseByIdempotency{OwnerID: owner, Key: key}
+	r, err := s.releaseStorage.Get(ctx, spec)
+	if errors.Is(err, ErrNotFound) {
+		err = StoreRelease(ctx, s.releaseStorage, model.Release{
+			ID:              uuid.New(),
+			OwnerID:         owner,
+			WorkspaceID:     workspace,
+			DocumentID:      document,
+			IdempotencyKey:  key,
+			ExpectedVersion: version,
+			Status:          model.ReleasePending,
+		})
+		if err != nil {
+			return model.Release{}, err
+		}
+		r, err = s.releaseStorage.Get(ctx, spec)
+		if err != nil {
+			return model.Release{}, err
+		}
+	}
+	if err != nil {
+		return model.Release{}, err
 	}
 	if r.DocumentID != document || r.WorkspaceID != workspace || r.ExpectedVersion != version {
 		return model.Release{}, ErrIdempotencyConflict
@@ -86,7 +141,7 @@ func (s *Releases) Create(ctx context.Context, owner, workspace, document uuid.U
 }
 
 func (s *Releases) Get(ctx context.Context, owner, workspace, id uuid.UUID) (model.Release, error) {
-	r, err := s.releaseStorage.Get(ctx, id)
+	r, err := s.releaseStorage.Get(ctx, ReleaseByID{ID: id})
 	if err != nil {
 		return r, err
 	}
@@ -101,7 +156,7 @@ func (s *Releases) List(ctx context.Context, owner, workspace uuid.UUID) ([]mode
 }
 
 func (s *Releases) Public(ctx context.Context, id uuid.UUID) (model.Release, []model.Attachment, error) {
-	r, err := s.releaseStorage.Get(ctx, id)
+	r, err := s.releaseStorage.Get(ctx, ReleaseByID{ID: id})
 	if err != nil {
 		return model.Release{}, nil, err
 	}
@@ -113,7 +168,7 @@ func (s *Releases) Public(ctx context.Context, id uuid.UUID) (model.Release, []m
 }
 
 func (s *Releases) DownloadAttachment(ctx context.Context, id, file uuid.UUID) (model.Attachment, []byte, error) {
-	r, err := s.releaseStorage.Get(ctx, id)
+	r, err := s.releaseStorage.Get(ctx, ReleaseByID{ID: id})
 	if err != nil {
 		return model.Attachment{}, nil, err
 	}
@@ -139,8 +194,8 @@ func (s *Releases) Close(ctx context.Context, owner, workspace, id uuid.UUID) er
 		}
 		if r.Status == model.ReleasePending || r.Status == model.ReleaseActive {
 			r.Status = model.ReleaseClosing
-			_, err = s.releaseStorage.Store(ctx, r)
-			if errors.Is(err, ErrConflict) {
+			err = StoreRelease(ctx, s.releaseStorage, r)
+			if stderrors.Is(err, ErrConflict) {
 				continue
 			}
 			if err != nil {
@@ -160,7 +215,7 @@ func (s *Releases) CloseByDocument(ctx context.Context, document uuid.UUID) erro
 	for _, r := range items {
 		if r.Status == model.ReleasePending || r.Status == model.ReleaseActive {
 			r.Status = model.ReleaseClosing
-			if _, err = s.releaseStorage.Store(ctx, r); err != nil && !errors.Is(err, ErrConflict) {
+			if err = StoreRelease(ctx, s.releaseStorage, r); err != nil && !errors.Is(err, ErrConflict) {
 				return err
 			}
 		}
@@ -189,9 +244,13 @@ func (s *Releases) Recover(ctx context.Context) error {
 	return nil
 }
 
+func (ReleaseByID) releaseSpecification() {}
+
+func (ReleaseByIdempotency) releaseSpecification() {}
+
 func (s *Releases) startPublish(ctx context.Context, id uuid.UUID) error {
 	_, err := s.publicationWorkflowClient.PublishAsync(ctx, &workflowapi.PublishRequest{Id: id.String()})
-	if _, ok := errors.AsType[*serviceerror.WorkflowExecutionAlreadyStarted](err); ok {
+	if _, ok := stderrors.AsType[*serviceerror.WorkflowExecutionAlreadyStarted](err); ok {
 		return nil
 	}
 	return err
@@ -199,7 +258,7 @@ func (s *Releases) startPublish(ctx context.Context, id uuid.UUID) error {
 
 func (s *Releases) startUnpublish(ctx context.Context, id uuid.UUID) error {
 	_, err := s.publicationWorkflowClient.UnpublishAsync(ctx, &workflowapi.UnpublishRequest{Id: id.String()})
-	if _, ok := errors.AsType[*serviceerror.WorkflowExecutionAlreadyStarted](err); ok {
+	if _, ok := stderrors.AsType[*serviceerror.WorkflowExecutionAlreadyStarted](err); ok {
 		return nil
 	}
 	return err

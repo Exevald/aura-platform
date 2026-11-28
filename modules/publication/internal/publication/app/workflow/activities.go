@@ -3,13 +3,13 @@ package workflow
 import (
 	"context"
 	"errors"
-	"publication/internal/publication/app/adapter"
-	"publication/internal/publication/app/service"
 	"uuid"
 
-	workflowapi "publication/api/workflow"
-
 	"go.temporal.io/sdk/temporal"
+
+	workflowapi "publication/api/workflow"
+	"publication/internal/publication/app/adapter"
+	"publication/internal/publication/app/service"
 )
 
 type Activities struct{ Steps *ReleaseSteps }

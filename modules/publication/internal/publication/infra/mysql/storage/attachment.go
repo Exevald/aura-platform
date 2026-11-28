@@ -4,12 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"publication/internal/publication/app/service"
 	"uuid"
 
-	"publication/internal/publication/app/model"
-
 	sdkmysql "github.com/distributed-programming-2026/go-sdk/pkg/mysql"
+
+	"publication/internal/publication/app/model"
+	"publication/internal/publication/app/service"
 )
 
 type AttachmentStore struct{ Client sdkmysql.ClientContext }

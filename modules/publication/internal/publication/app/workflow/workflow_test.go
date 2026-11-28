@@ -39,6 +39,21 @@ func TestPublishCompensatesFailedLink(t *testing.T) {
 	env.AssertExpectations(t)
 }
 
+func TestPublishAttemptsSnapshotCleanupAfterLinkCleanupFails(t *testing.T) {
+	env := new(testsuite.WorkflowTestSuite).NewTestWorkflowEnvironment()
+	client := workflowapi.NewTestPublicationFlowClient(env, &Workflows{}, &Activities{})
+	id := &workflowapi.ReleaseID{Id: "release-cleanup"}
+	env.OnActivity(workflowapi.ExportSnapshotActivityName, mock.Anything, id).Return(&workflowapi.Snapshot{Id: id.Id}, nil).Once()
+	env.OnActivity(workflowapi.CreateShortLinkActivityName, mock.Anything, id).Return((*workflowapi.ShortLink)(nil), temporal.NewNonRetryableApplicationError("link creation failed", "Conflict", nil)).Once()
+	env.OnActivity(workflowapi.DeleteShortLinkActivityName, mock.Anything, id).Return((*workflowapi.ReleaseID)(nil), temporal.NewNonRetryableApplicationError("link cleanup failed", "Unavailable", nil)).Once()
+	env.OnActivity(workflowapi.DeleteSnapshotActivityName, mock.Anything, id).Return((*workflowapi.ReleaseID)(nil), temporal.NewNonRetryableApplicationError("snapshot cleanup failed", "Unavailable", nil)).Once()
+	_, err := client.Publish(context.Background(), &workflowapi.PublishRequest{Id: id.Id})
+	require.ErrorContains(t, err, "link creation failed")
+	require.ErrorContains(t, err, "link cleanup failed")
+	require.ErrorContains(t, err, "snapshot cleanup failed")
+	env.AssertExpectations(t)
+}
+
 func TestNotificationFailureKeepsPublication(t *testing.T) {
 	env := new(testsuite.WorkflowTestSuite).NewTestWorkflowEnvironment()
 	client := workflowapi.NewTestPublicationFlowClient(env, &Workflows{}, &Activities{})

@@ -2,10 +2,11 @@ package storage
 
 import (
 	"context"
-	"publication/internal/publication/app/model"
 	"uuid"
 
 	sdkmysql "github.com/distributed-programming-2026/go-sdk/pkg/mysql"
+
+	"publication/internal/publication/app/model"
 )
 
 type ReleaseQueries struct{ Client sdkmysql.ClientContext }
