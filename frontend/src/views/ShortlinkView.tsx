@@ -2,6 +2,7 @@ import {type FormEvent, useState} from 'react'
 import {Check, Copy, Link2, Plus, Trash2} from 'lucide-react'
 import type {ShortLink} from '../model/api'
 import {copyText} from '../model/clipboard'
+import {rootURL} from '../model/hosts'
 
 export function ShortlinkView({links, error, onCreate, onDelete}: {
     links: ShortLink[];
@@ -20,7 +21,7 @@ export function ShortlinkView({links, error, onCreate, onDelete}: {
 
     async function copy(id: string, path: string) {
         try {
-            await copyText(new URL(path, location.origin).toString())
+            await copyText(rootURL(path))
             setCopiedID(id)
         } catch {
             setCopiedID('')
@@ -47,8 +48,8 @@ export function ShortlinkView({links, error, onCreate, onDelete}: {
                 нет</h2><p>Вставьте длинный URL выше, чтобы получить короткий адрес.</p></div>}{links.map(link => <div
             className="person link-row" key={link.id}>
             <span className="link-row-icon"><Link2 size={19}/></span>
-            <div className="link-details"><strong><a href={link.shortPath} target="_blank"
-                                                     rel="noreferrer">{location.origin}{link.shortPath}</a></strong><small
+            <div className="link-details"><strong><a href={rootURL(link.shortPath)} target="_blank"
+                                                     rel="noreferrer">{rootURL(link.shortPath)}</a></strong><small
                 title={link.targetURL}>{link.targetURL}</small></div>
             <button className="copy-button secondary"
                     onClick={() => void copy(link.id, link.shortPath)}>{copiedID === link.id ? <Check size={16}/> :

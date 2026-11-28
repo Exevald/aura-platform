@@ -46,6 +46,7 @@ test('publishes on an HTTP origin without crypto.randomUUID', async () => {
 })
 
 test('copies a publication link when Clipboard API is unavailable', async () => {
+    vi.stubGlobal('location', {hostname: 'publication.aura-platform.test', protocol: 'http:', port: ''})
     const release = {
         id: '22222222-2222-4222-8222-222222222222',
         documentID: '11111111-1111-4111-8111-111111111111',
@@ -70,7 +71,7 @@ test('copies a publication link when Clipboard API is unavailable', async () => 
     fireEvent.click(await screen.findByRole('button', {name: 'Копировать'}))
 
     await waitFor(() => expect(screen.getByRole('button', {name: 'Скопировано'})).toBeInTheDocument())
-    expect(copiedValue).toBe(new URL(release.shortPath, location.origin).toString())
+    expect(copiedValue).toBe('http://aura-platform.test/s/published')
     expect(document.querySelector('textarea')).toBeNull()
 })
 

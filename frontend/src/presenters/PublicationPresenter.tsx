@@ -4,6 +4,7 @@ import {api, type Document, type Publication} from '../model/api'
 import {copyText} from '../model/clipboard'
 import {randomHex} from '../model/random'
 import {errorMessage} from './error'
+import {rootURL} from '../model/hosts'
 
 export function PublicationPresenter() {
     const [documents, setDocuments] = useState<Document[]>([])
@@ -53,7 +54,7 @@ export function PublicationPresenter() {
 
     async function copy(item: Publication) {
         try {
-            await copyText(new URL(item.shortPath, location.origin).toString())
+            await copyText(rootURL(item.shortPath))
             setCopied(item.id)
             setError('')
         } catch {
@@ -99,7 +100,8 @@ export function PublicationPresenter() {
                     <strong>{item.title || documents.find(document => document.id === item.documentID)?.title || 'Документ'}</strong>
                     <small>{labels[item.status] || item.status}{item.deliveryStatus === 'failed' ? ' · Уведомления не доставлены' : ''}{item.failure ? ` · ${item.failure}` : ''}</small>
                     {item.status === 'active' && item.shortPath &&
-                        <a href={item.shortPath} target="_blank" rel="noreferrer">{location.origin}{item.shortPath}</a>}
+                        <a href={rootURL(item.shortPath)} target="_blank"
+                           rel="noreferrer">{rootURL(item.shortPath)}</a>}
                 </div>
                 {item.status === 'active' &&
                     <button className="copy-button secondary" onClick={() => void copy(item)}>{copied === item.id ?

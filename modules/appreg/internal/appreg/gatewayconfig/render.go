@@ -38,7 +38,10 @@ func Render(apps []app.App, baseDomain string) ([]byte, error) {
 				return nil, fmt.Errorf("invalid public route for %q", module.Code)
 			}
 			doc.Routes = append(doc.Routes, route{Pattern: pattern, Target: module.BackendTarget,
-				HeaderMatch: []headerMatch{{Header: "Host", ValueRegex: `^` + regexp.QuoteMeta(baseDomain) + `(?::[0-9]+)?$`}}})
+				HeaderMatch: []headerMatch{{
+					Header:     "Host",
+					ValueRegex: `^(?:` + regexp.QuoteMeta(module.Code) + `\.)?` + regexp.QuoteMeta(baseDomain) + `(?::[0-9]+)?$`},
+				}})
 		}
 	}
 	return yaml.Marshal(doc)
