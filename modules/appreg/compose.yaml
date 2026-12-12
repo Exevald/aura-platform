@@ -7,6 +7,9 @@ services:
     user: "0:0"
     command: [ render-gateway-config, --output, /generated/modules.yaml, --base-domain, "${AURA_BASE_DOMAIN:-aura-platform.test}" ]
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       APPREG_CATALOGUE_PATH: /config/apps.yaml
     volumes:
       - gateway-generated-config:/generated
@@ -16,6 +19,9 @@ services:
       context: ./modules/appreg
       dockerfile: Dockerfile
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       APPREG_MYSQL_ADDRESS: mysql:3306
       APPREG_AMQP_URL: amqp://local:local@rabbitmq:5672/
       APPREG_CATALOGUE_PATH: /config/apps.yaml
@@ -32,6 +38,9 @@ services:
     image: distributed-programming-appreg:local
     command: [ message-handler ]
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       APPREG_MYSQL_ADDRESS: mysql:3306
       APPREG_AMQP_URL: amqp://local:local@rabbitmq:5672/
       APPREG_CATALOGUE_PATH: /config/apps.yaml

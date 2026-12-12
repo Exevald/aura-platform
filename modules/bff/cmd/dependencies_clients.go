@@ -1,6 +1,7 @@
 package main
 
 import (
+	observabilitygrpc "github.com/distributed-programming-2026/lib/observability/middleware/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
@@ -11,7 +12,7 @@ import (
 )
 
 func newUserClient(conf config.Env) (app.UserClient, *grpc.ClientConn, error) {
-	connection, err := grpc.NewClient(conf.Dependencies.UserAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	connection, err := observabilitygrpc.NewClient(conf.Dependencies.UserAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, nil, err
 	}

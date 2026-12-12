@@ -7,6 +7,7 @@ import (
 	"net"
 	"time"
 
+	observabilitygrpc "github.com/distributed-programming-2026/lib/observability/middleware/grpc"
 	"google.golang.org/grpc"
 )
 
@@ -28,7 +29,10 @@ func NewServer(c Config, registers ...RegisterFunc) (*Server, error) {
 		return nil, errors.New("gRPC grace timeout must be positive")
 	}
 
-	server := grpc.NewServer()
+	server := grpc.NewServer(
+		grpc.UnaryInterceptor(observabilitygrpc.UnaryServer),
+		grpc.StreamInterceptor(observabilitygrpc.StreamServer),
+	)
 	for _, register := range registers {
 		if register == nil {
 			return nil, errors.New("gRPC register function must not be nil")

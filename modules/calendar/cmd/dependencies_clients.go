@@ -6,6 +6,7 @@ import (
 	clientinfra "calendar/internal/calendar/infra/client"
 	api "notification/api/server/internalapi"
 
+	observabilitygrpc "github.com/distributed-programming-2026/lib/observability/middleware/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -16,7 +17,7 @@ type serviceClients struct {
 }
 
 func newServiceClients(c config.Env) (*serviceClients, error) {
-	conn, err := grpc.NewClient(c.Dependencies.NotificationAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := observabilitygrpc.NewClient(c.Dependencies.NotificationAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, err
 	}

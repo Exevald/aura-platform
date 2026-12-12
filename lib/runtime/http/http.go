@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/distributed-programming-2026/lib/observability/metrics"
+	observabilityhttp "github.com/distributed-programming-2026/lib/observability/middleware/http"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -33,9 +35,11 @@ func NewServer(c Config, registers ...RegisterFunc) (*Server, error) {
 	}
 
 	router := chi.NewRouter()
+	router.Use(observabilityhttp.Server)
 	router.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
+	router.Handle("/metrics", metrics.Handler())
 
 	for _, register := range registers {
 		if register == nil {

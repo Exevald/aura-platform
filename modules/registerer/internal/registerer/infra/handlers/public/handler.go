@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/distributed-programming-2026/lib/observability/metrics"
 	googleuuid "github.com/google/uuid"
 
 	"registerer/api/server/publicapi"
@@ -26,6 +27,9 @@ func (h *handler) Register(
 	ctx context.Context,
 	request publicapi.RegisterRequestObject,
 ) (publicapi.RegisterResponseObject, error) {
+	start := time.Now()
+	outcome := "error"
+	defer func() { metrics.RecordScenario("registration", outcome, time.Since(start)) }()
 	result, err := h.svc.Register(ctx, app.RegisterSpec{
 		Login:      request.Body.Login,
 		Password:   request.Body.Password,
@@ -40,13 +44,16 @@ func (h *handler) Register(
 	if err != nil {
 		switch {
 		case errors.Is(err, app.ErrLoginTaken), errors.Is(err, app.ErrEmailTaken):
+			outcome = "rejected"
 			return publicapi.Register409JSONResponse{Message: err.Error()}, nil
 		case errors.Is(err, app.ErrInvalidRegistration):
+			outcome = "rejected"
 			return publicapi.Register400JSONResponse{Message: err.Error()}, nil
 		default:
 			return publicapi.Register503JSONResponse{Message: "registration unavailable"}, nil
 		}
 	}
+	outcome = "success"
 	response := publicapi.Register201JSONResponse{
 		Body: publicapi.RegisterResult{
 			UserID:        googleuuid.UUID(result.UserID),

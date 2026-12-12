@@ -3,9 +3,11 @@ package main
 import (
 	"log/slog"
 
+	"github.com/distributed-programming-2026/lib/observability/metrics"
+	"github.com/distributed-programming-2026/lib/observability/middleware/messaging"
+
 	"github.com/distributed-programming-2026/go-sdk/pkg/amqp"
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	eventamqp "github.com/distributed-programming-2026/go-sdk/pkg/event/amqp"
 	"github.com/distributed-programming-2026/go-sdk/pkg/event/inbox"
 
 	"auditor/internal/auditor/app"
@@ -18,5 +20,5 @@ func newMessageHandler(logger *slog.Logger, conf config.Env, db *database, servi
 	if err != nil {
 		return nil, err
 	}
-	return eventamqp.NewHandler(event.ChainHandler(handler, event.HandlerLogging(logger)))
+	return messaging.NewHandler(event.ChainHandler(handler, event.HandlerLogging(logger), metrics.EventHandler()))
 }

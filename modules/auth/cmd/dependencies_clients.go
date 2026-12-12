@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 
+	observabilitygrpc "github.com/distributed-programming-2026/lib/observability/middleware/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
@@ -26,7 +27,7 @@ func (c *serviceClients) Close() error {
 }
 
 func newServiceClients(conf config.Env) (*serviceClients, error) {
-	sessionConnection, err := grpc.NewClient(conf.Dependencies.SessionAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	sessionConnection, err := observabilitygrpc.NewClient(conf.Dependencies.SessionAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, err
 	}

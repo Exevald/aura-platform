@@ -3,8 +3,10 @@ package public
 import (
 	"context"
 	"errors"
+	"time"
 	"uuid"
 
+	"github.com/distributed-programming-2026/lib/observability/metrics"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	publicapi "shortlink/api/server/publicapi"
@@ -51,13 +53,18 @@ func (h *handler) DeleteLink(ctx context.Context, req publicapi.DeleteLinkReques
 }
 
 func (h *handler) ResolveLink(ctx context.Context, req publicapi.ResolveLinkRequestObject) (publicapi.ResolveLinkResponseObject, error) {
+	start := time.Now()
+	outcome := "error"
+	defer func() { metrics.RecordScenario("shortlink_resolve", outcome, time.Since(start)) }()
 	link, err := h.svc.Resolve(ctx, req.Code)
 	if errors.Is(err, domain.ErrNotFound) {
+		outcome = "rejected"
 		return publicapi.ResolveLink404JSONResponse{Message: err.Error()}, nil
 	}
 	if err != nil {
 		return publicapi.ResolveLink503JSONResponse{UnavailableJSONResponse: unavailable()}, nil
 	}
+	outcome = "success"
 	return publicapi.ResolveLink302Response{Headers: publicapi.ResolveLink302ResponseHeaders{Location: link.TargetURL}}, nil
 }
 

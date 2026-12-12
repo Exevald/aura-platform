@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/distributed-programming-2026/gateway/internal/gateway/config"
+	"github.com/distributed-programming-2026/lib/observability/metrics"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -19,6 +20,16 @@ func (g *Gateway) selectRoute(x *exchange) error {
 			return failure("route_not_found", 404)
 		}
 		r := x.route
+		pattern := r.Pattern
+		if pattern == "" {
+			for i, re := range r.REs {
+				if re.MatchString(x.request.URL.Path) {
+					pattern = r.Patterns[i]
+					break
+				}
+			}
+		}
+		metrics.SetHTTPRoute(x.request.Context(), pattern)
 		if !r.MethodAllowed(x.request.Method) {
 			return failure("method_not_allowed", 403)
 		}

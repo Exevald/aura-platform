@@ -113,6 +113,8 @@ def main():
         "LOCAL_MINIO_CONSOLE_PORT": 9001,
         "LOCAL_SMTP_PORT": 1025,
         "LOCAL_MAILPIT_PORT": 8025,
+        "LOCAL_PROMETHEUS_PORT": 9090,
+        "LOCAL_GRAFANA_PORT": 3000,
     }
     for key, default in reserved_ports.items():
         port = int(env.get(key, default))

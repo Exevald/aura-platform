@@ -5,6 +5,9 @@ services:
       context: ./modules/filestorage
       dockerfile: Dockerfile
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       FILESTORAGE_MYSQL_ADDRESS: mysql:3306
       FILESTORAGE_AMQP_URL: amqp://local:local@rabbitmq:5672/
       FILESTORAGE_S3_ENDPOINT: minio:9000
@@ -21,6 +24,9 @@ services:
     image: distributed-programming-filestorage:local
     command: [message-handler]
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       FILESTORAGE_MYSQL_ADDRESS: mysql:3306
       FILESTORAGE_AMQP_URL: amqp://local:local@rabbitmq:5672/
       FILESTORAGE_S3_ENDPOINT: minio:9000

@@ -6,6 +6,7 @@ import (
 	"planner/internal/planner/config"
 	clientinfra "planner/internal/planner/infra/client"
 
+	observabilitygrpc "github.com/distributed-programming-2026/lib/observability/middleware/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -16,7 +17,7 @@ type serviceClients struct {
 }
 
 func newServiceClients(c config.Env) (*serviceClients, error) {
-	conn, e := grpc.NewClient(c.Dependencies.CalendarAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, e := observabilitygrpc.NewClient(c.Dependencies.CalendarAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if e != nil {
 		return nil, e
 	}

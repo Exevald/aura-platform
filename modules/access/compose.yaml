@@ -5,6 +5,9 @@ services:
       context: ./modules/access
       dockerfile: Dockerfile
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       ACCESS_MYSQL_ADDRESS: mysql:3306
       ACCESS_AMQP_URL: amqp://local:local@rabbitmq:5672/
       ACCESS_DEPENDENCIES_USERGROUP_ADDRESS: usergroup-service:8081
@@ -26,6 +29,9 @@ services:
     image: distributed-programming-access:local
     command: [message-handler]
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       ACCESS_MYSQL_ADDRESS: mysql:3306
       ACCESS_AMQP_URL: amqp://local:local@rabbitmq:5672/
     ports:

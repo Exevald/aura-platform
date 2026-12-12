@@ -10,6 +10,8 @@ import (
 	rest "github.com/distributed-programming-2026/gateway/api/client/interceptorrest"
 	"github.com/distributed-programming-2026/gateway/internal/gateway/app"
 	"github.com/distributed-programming-2026/gateway/internal/gateway/config"
+	observabilitygrpc "github.com/distributed-programming-2026/lib/observability/middleware/grpc"
+	observabilityhttp "github.com/distributed-programming-2026/lib/observability/middleware/http"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -27,7 +29,7 @@ func New(definitions map[string]config.Interceptor) (result map[string]app.Inter
 	for id, definition := range definitions {
 		c := &Client{timeout: config.Value(definition.Timeout, time.Minute)}
 		if definition.Transport == "grpc" {
-			conn, err := grpc.NewClient(definition.Address, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(64<<20), grpc.MaxCallSendMsgSize(64<<20)))
+			conn, err := observabilitygrpc.NewClient(definition.Address, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(64<<20), grpc.MaxCallSendMsgSize(64<<20)))
 			if err != nil {
 				_ = closeAll()
 				return nil, nil, err
@@ -37,7 +39,7 @@ func New(definitions map[string]config.Interceptor) (result map[string]app.Inter
 		} else {
 			transport := http.DefaultTransport.(*http.Transport).Clone()
 			closers = append(closers, func() error { transport.CloseIdleConnections(); return nil })
-			client, err := rest.NewClient(strings.TrimRight(definition.Address, "/"), rest.WithHTTPClient(&http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}))
+			client, err := rest.NewClient(strings.TrimRight(definition.Address, "/"), rest.WithHTTPClient(&http.Client{Transport: observabilityhttp.Client(transport, id), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}))
 			if err != nil {
 				_ = closeAll()
 				return nil, nil, err

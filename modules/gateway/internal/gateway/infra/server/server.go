@@ -13,6 +13,8 @@ import (
 	"github.com/distributed-programming-2026/gateway/internal/gateway/config"
 	"github.com/distributed-programming-2026/gateway/internal/gateway/infra/interceptors"
 	"github.com/distributed-programming-2026/gateway/internal/gateway/infra/proxy"
+	"github.com/distributed-programming-2026/lib/observability/metrics"
+	observabilityhttp "github.com/distributed-programming-2026/lib/observability/middleware/http"
 )
 
 type Runtime struct {
@@ -29,8 +31,16 @@ func New(c *config.Config) (*Runtime, error) {
 		return nil, err
 	}
 	p := proxy.New(c.Gateway)
-	r := &Runtime{Handler: app.New(c, clients, p), closeClients: closeClients, proxy: p}
+	public := app.New(c, clients, p)
+	r := &Runtime{Handler: observabilityhttp.Server(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/metrics" {
+			http.NotFound(w, req)
+			return
+		}
+		public.ServeHTTP(w, req)
+	})), closeClients: closeClients, proxy: p}
 	mux := http.NewServeMux()
+	mux.Handle("/metrics", metrics.Handler())
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
 	mux.HandleFunc("/readyz", func(w http.ResponseWriter, _ *http.Request) {
 		if r.ready.Load() {

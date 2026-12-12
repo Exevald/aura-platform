@@ -6,11 +6,14 @@ services:
       dockerfile: Dockerfile
     ports:
       - '${LOCAL_WEB_PORT:-80}:8000'
-      - '${LOCAL_GATEWAY_HEALTH_PORT:-15000}:15000'
+      - '127.0.0.1:${LOCAL_GATEWAY_HEALTH_PORT:-15000}:15000'
     volumes:
       - ./modules/gateway/config:/config:ro
       - gateway-generated-config:/generated:ro
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       GATEWAY_GENERATED_CONFIG: /generated/modules.yaml
     depends_on:
       auth-service: { condition: service_started }

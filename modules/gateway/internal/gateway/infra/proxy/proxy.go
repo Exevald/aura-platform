@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/distributed-programming-2026/gateway/internal/gateway/config"
+	observabilityhttp "github.com/distributed-programming-2026/lib/observability/middleware/http"
 )
 
 type Proxy struct {
@@ -76,7 +77,7 @@ func (p *Proxy) Forward(w http.ResponseWriter, req *http.Request, route *config.
 			}
 			r.SetXForwarded()
 		},
-		Transport:      &idleTransport{base: responseTransport{base: transport}, idle: config.Value(route.IdleTimeout, p.idle)},
+		Transport:      observabilityhttp.Client(&idleTransport{base: responseTransport{base: transport}, idle: config.Value(route.IdleTimeout, p.idle)}, route.Service),
 		ModifyResponse: func(response *http.Response) error { response.Request = incoming; return modify(response) },
 		ErrorHandler:   func(_ http.ResponseWriter, _ *http.Request, err error) { onError(err) },
 	}

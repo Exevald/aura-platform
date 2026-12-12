@@ -5,6 +5,9 @@ services:
       context: ./modules/notification
       dockerfile: Dockerfile
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       NOTIFICATION_MYSQL_ADDRESS: mysql:3306
       NOTIFICATION_AMQP_URL: amqp://local:local@rabbitmq:5672/
       NOTIFICATION_DEPENDENCIES_REALTIME_ADDRESS: realtime-service:8081
@@ -22,6 +25,9 @@ services:
     image: distributed-programming-notification:local
     command: [message-handler]
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       NOTIFICATION_MYSQL_ADDRESS: mysql:3306
       NOTIFICATION_AMQP_URL: amqp://local:local@rabbitmq:5672/
     ports:

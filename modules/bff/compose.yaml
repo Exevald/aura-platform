@@ -5,6 +5,9 @@ services:
       context: ./modules/bff
       dockerfile: Dockerfile
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       BFF_MYSQL_ADDRESS: mysql:3306
       BFF_AMQP_URL: amqp://local:local@rabbitmq:5672/
       BFF_DEPENDENCIES_USER_ADDRESS: user-service:8081

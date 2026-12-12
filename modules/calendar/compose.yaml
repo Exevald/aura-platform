@@ -5,6 +5,9 @@ services:
       context: ./modules/calendar
       dockerfile: Dockerfile
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       CALENDAR_MYSQL_ADDRESS: mysql:3306
       CALENDAR_AMQP_URL: amqp://local:local@rabbitmq:5672/
       CALENDAR_DEPENDENCIES_NOTIFICATION_ADDRESS: notification-service:8081
@@ -21,6 +24,9 @@ services:
     image: distributed-programming-calendar:local
     command: [message-handler]
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       CALENDAR_MYSQL_ADDRESS: mysql:3306
       CALENDAR_AMQP_URL: amqp://local:local@rabbitmq:5672/
     ports:

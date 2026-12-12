@@ -1,0 +1,57 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: [prometheus:9090]
+
+  - job_name: gateway
+    static_configs:
+      - targets: [gateway:15000]
+
+  - job_name: services
+    static_configs:
+      - targets:
+          - access-service:8082
+          - appreg-service:8082
+          - auditor-service:8082
+          - auth-service:8082
+          - bff-service:8082
+          - calendar-service:8082
+          - editor-service:8082
+          - filestorage-service:8082
+          - mailer-service:8082
+          - notification-service:8082
+          - planner-service:8082
+          - publication-service:8082
+          - publication-worker:8082
+          - realtime-service:8082
+          - registerer-service:8082
+          - session-service:8082
+          - shortlink-service:8082
+          - user-service:8082
+          - usergroup-service:8082
+          - workspace-service:8082
+
+  - job_name: consumers
+    static_configs:
+      - targets:
+          - access-message-handler:8082
+          - appreg-message-handler:8082
+          - auditor-message-handler:8082
+          - calendar-message-handler:8082
+          - filestorage-message-handler:8082
+          - mailer-message-handler:8082
+          - notification-message-handler:8082
+          - planner-message-handler:8082
+          - publication-message-handler:8082
+          - realtime-message-handler:8082
+          - shortlink-message-handler:8082
+          - usergroup-message-handler:8082
+          - workspace-message-handler:8082
+
+  - job_name: rabbitmq
+    static_configs:
+      - targets: [rabbitmq:15692]

@@ -35,8 +35,19 @@ Appreg формирует YAML-маршруты для gateway перед зап
 Внешний HTTP-порт можно изменить через `LOCAL_WEB_PORT`; итоговые адреса
 `local-up` печатает после запуска.
 
-Корневой `compose.yaml` содержит MySQL, RabbitMQ, MinIO, Mailpit и Temporal (UI на `http://localhost:8080`). Каждый модуль описывает
+Корневой `compose.yaml` содержит MySQL, RabbitMQ, MinIO, Mailpit, Temporal (UI на `http://localhost:8080`), Prometheus и Grafana. Каждый модуль описывает
 свои сервисы, очередь, настройки подключения и подготовку базы у себя.
+
+Prometheus доступен на `http://localhost:9090`, Grafana — на `http://localhost:3000`.
+Локальный пароль администратора Grafana — `local-grafana`; его можно изменить через
+`GRAFANA_ADMIN_PASSWORD` до первого запуска. Дашборд Aura и правила алертов
+загружаются из `observability/`. Письма Grafana в локальном окружении попадают в
+Mailpit (`http://localhost:8025`), а не отправляются во внешний почтовый ящик.
+Адрес получателя задан в `observability/grafana/provisioning/alerting/contact.yml`.
+Пороги алертов в `rules.yml` — начальные значения для локального окружения;
+перед использованием в production их нужно проверить на обычной нагрузке.
+Эндпоинт `/metrics` предназначен для внутренней сети: gateway не отдаёт его
+через публичный порт, а доступ к HTTP-портам сервисов следует ограничить на уровне сети.
 
 ```sh
 mise run local-config

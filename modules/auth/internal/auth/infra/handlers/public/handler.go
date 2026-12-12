@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/distributed-programming-2026/lib/observability/metrics"
 	googleuuid "github.com/google/uuid"
 
 	"auth/api/server/publicapi"
@@ -29,16 +30,22 @@ func NewHandler(svc app.AuthService, cookie config.Cookie) publicapi.StrictServe
 }
 
 func (h *handler) Login(ctx context.Context, req publicapi.LoginRequestObject) (publicapi.LoginResponseObject, error) {
+	start := time.Now()
+	outcome := "error"
+	defer func() { metrics.RecordScenario("login", outcome, time.Since(start)) }()
 	result, err := h.svc.Login(ctx, req.Body.Login, req.Body.Password, req.Body.RememberMe)
 	if err != nil {
 		if errors.Is(err, domain.ErrInvalidCredentials) {
+			outcome = "rejected"
 			return publicapi.Login401JSONResponse{Message: "invalid credentials"}, nil
 		}
 		if errors.Is(err, domain.ErrInvalidCredential) {
+			outcome = "rejected"
 			return publicapi.Login400JSONResponse{Message: err.Error()}, nil
 		}
 		return publicapi.Login503JSONResponse{Message: unavailableMessage}, nil
 	}
+	outcome = "success"
 	return publicapi.Login200JSONResponse{
 		Body:    authResult(result),
 		Headers: publicapi.Login200ResponseHeaders{SetCookie: cookieString(h.sessionCookie(result))},

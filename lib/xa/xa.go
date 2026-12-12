@@ -128,7 +128,13 @@ func (m *Manager) Commit(ctx context.Context, xid XID) error {
 }
 
 func (m *Manager) Rollback(ctx context.Context, xid XID) error {
-	return m.finish(ctx, xid, "ROLLBACK")
+	err := m.finish(ctx, xid, "ROLLBACK")
+	// A branch that failed during Prepare is already rolled back. The
+	// coordinator may still request rollback, and retries must be safe.
+	if errors.Is(err, ErrXIDNotFound) {
+		return nil
+	}
+	return err
 }
 
 func (u *ContextualUnitOfWork) ExecuteWithClientContext(

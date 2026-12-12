@@ -8,6 +8,7 @@ import (
 	clientinfra "notification/internal/notification/infra/client"
 	realtimeapi "realtime/api/server/internalapi"
 
+	observabilitygrpc "github.com/distributed-programming-2026/lib/observability/middleware/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -20,11 +21,11 @@ type serviceClients struct {
 }
 
 func newServiceClients(c config.Env) (*serviceClients, error) {
-	realtimeConn, err := grpc.NewClient(c.Dependencies.RealtimeAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	realtimeConn, err := observabilitygrpc.NewClient(c.Dependencies.RealtimeAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, err
 	}
-	mailerConn, err := grpc.NewClient(c.Dependencies.MailerAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	mailerConn, err := observabilitygrpc.NewClient(c.Dependencies.MailerAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		_ = realtimeConn.Close()
 		return nil, err

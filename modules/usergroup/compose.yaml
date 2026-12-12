@@ -5,6 +5,9 @@ services:
       context: ./modules/usergroup
       dockerfile: Dockerfile
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       USERGROUP_MYSQL_ADDRESS: mysql:3306
       USERGROUP_AMQP_URL: amqp://local:local@rabbitmq:5672/
       USERGROUP_DEPENDENCIES_USER_ADDRESS: user-service:8081
@@ -23,6 +26,9 @@ services:
     image: distributed-programming-usergroup:local
     command: [message-handler]
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       USERGROUP_MYSQL_ADDRESS: mysql:3306
       USERGROUP_AMQP_URL: amqp://local:local@rabbitmq:5672/
     ports:

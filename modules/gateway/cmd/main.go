@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/distributed-programming-2026/gateway/internal/gateway/config"
+	"github.com/distributed-programming-2026/lib/runtime"
 	"github.com/urfave/cli/v3"
 )
 
@@ -22,6 +23,11 @@ func main() {
 func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	shutdownTracing, err := runtime.InitTracing(ctx, "gateway", os.Args)
+	if err != nil {
+		return err
+	}
+	defer runtime.ShutdownTracing(shutdownTracing)
 	return command().Run(ctx, os.Args)
 }
 

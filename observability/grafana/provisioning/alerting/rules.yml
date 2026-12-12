@@ -1,0 +1,241 @@
+apiVersion: 1
+groups:
+- orgId: 1
+  name: Aura
+  folder: Aura
+  interval: 1m
+  rules:
+
+  - uid: aura-target-down
+    title: Цель Prometheus недоступна
+    condition: alert_condition
+    data:
+    - refId: query
+      datasourceUid: prometheus
+      relativeTimeRange:
+        from: 300
+        to: 0
+      model:
+        expr: up{job=~"gateway|services|consumers|rabbitmq"}
+        refId: query
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: last_value
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        refId: last_value
+        expression: query
+        reducer: last
+    - refId: alert_condition
+      datasourceUid: __expr__
+      model:
+        type: math
+        refId: alert_condition
+        expression: $last_value < 1
+    noDataState: OK
+    execErrState: Alerting
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: Prometheus не может опросить {{ $labels.instance }}. Проверьте процесс, контейнер и /metrics.
+
+  - uid: aura-http-errors
+    title: Высокая доля HTTP 5xx
+    condition: alert_condition
+    data:
+    - refId: query
+      datasourceUid: prometheus
+      relativeTimeRange:
+        from: 300
+        to: 0
+      model:
+        expr: (sum by (instance) (rate(aura_http_requests_total{status=~"5.."}[5m])) or on (instance) (0 * sum by
+          (instance) (rate(aura_http_requests_total[5m])))) / clamp_min(sum by (instance) (rate(aura_http_requests_total[5m])),
+          0.001) and on (instance) (sum by (instance) (rate(aura_http_requests_total[5m])) > 0.1)
+        refId: query
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: last_value
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        refId: last_value
+        expression: query
+        reducer: last
+    - refId: alert_condition
+      datasourceUid: __expr__
+      model:
+        type: math
+        refId: alert_condition
+        expression: $last_value > 0.05
+    noDataState: OK
+    execErrState: Alerting
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: Более 5% HTTP-запросов к {{ $labels.instance }} завершаются 5xx. Проверьте зависимости и логи.
+
+  - uid: aura-grpc-errors
+    title: Высокая доля технических ошибок gRPC
+    condition: alert_condition
+    data:
+    - refId: query
+      datasourceUid: prometheus
+      relativeTimeRange:
+        from: 300
+        to: 0
+      model:
+        expr: (sum by (instance) (rate(aura_grpc_requests_total{code=~"Internal|Unavailable|DeadlineExceeded|Unknown"}[5m]))
+          or on (instance) (0 * sum by (instance) (rate(aura_grpc_requests_total[5m])))) / clamp_min(sum by (instance)
+          (rate(aura_grpc_requests_total[5m])), 0.001) and on (instance) (sum by (instance) (rate(aura_grpc_requests_total[5m]))
+          > 0.1)
+        refId: query
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: last_value
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        refId: last_value
+        expression: query
+        reducer: last
+    - refId: alert_condition
+      datasourceUid: __expr__
+      model:
+        type: math
+        refId: alert_condition
+        expression: $last_value > 0.05
+    noDataState: OK
+    execErrState: Alerting
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: Более 5% gRPC-запросов к {{ $labels.instance }} завершаются технической ошибкой.
+
+  - uid: aura-outbox-stale
+    title: Старое событие в outbox
+    condition: alert_condition
+    data:
+    - refId: query
+      datasourceUid: prometheus
+      relativeTimeRange:
+        from: 300
+        to: 0
+      model:
+        expr: aura_outbox_oldest_age_seconds
+        refId: query
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: last_value
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        refId: last_value
+        expression: query
+        reducer: last
+    - refId: alert_condition
+      datasourceUid: __expr__
+      model:
+        type: math
+        refId: alert_condition
+        expression: $last_value > 60 || $last_value < 0
+    noDataState: OK
+    execErrState: Alerting
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: Outbox {{ $labels.instance }} содержит событие старше 60 с или запрос состояния завершился ошибкой.
+        Проверьте relay и MySQL.
+
+  - uid: aura-scenario-errors
+    title: Высокая доля ошибок сценария
+    condition: alert_condition
+    data:
+    - refId: query
+      datasourceUid: prometheus
+      relativeTimeRange:
+        from: 300
+        to: 0
+      model:
+        expr: (sum by (instance, scenario) (rate(aura_scenario_operations_total{outcome="error"}[5m])) or on (instance,
+          scenario) (0 * sum by (instance, scenario) (rate(aura_scenario_operations_total{outcome=~"success|error"}[5m]))))
+          / clamp_min(sum by (instance, scenario) (rate(aura_scenario_operations_total{outcome=~"success|error"}[5m])),
+          0.001) and on (instance, scenario) (sum by (instance, scenario) (rate(aura_scenario_operations_total{outcome=~"success|error"}[5m]))
+          > 0.05)
+        refId: query
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: last_value
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        refId: last_value
+        expression: query
+        reducer: last
+    - refId: alert_condition
+      datasourceUid: __expr__
+      model:
+        type: math
+        refId: alert_condition
+        expression: $last_value > 0.05
+    noDataState: OK
+    execErrState: Alerting
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: Более 5% технических ошибок в сценарии {{ $labels.scenario }} на {{ $labels.instance }}. Проверьте
+        зависимые сервисы и логи.
+
+  - uid: aura-http-latency
+    title: Высокая задержка HTTP
+    condition: alert_condition
+    data:
+    - refId: query
+      datasourceUid: prometheus
+      relativeTimeRange:
+        from: 300
+        to: 0
+      model:
+        expr: histogram_quantile(0.95, sum by (instance, le) (rate(aura_http_request_duration_seconds_bucket[5m])))
+          and on (instance) (sum by (instance) (rate(aura_http_requests_total[5m])) > 0.1)
+        refId: query
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: last_value
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        refId: last_value
+        expression: query
+        reducer: last
+    - refId: alert_condition
+      datasourceUid: __expr__
+      model:
+        type: math
+        refId: alert_condition
+        expression: $last_value > 2
+    noDataState: OK
+    execErrState: Alerting
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: HTTP p95 на {{ $labels.instance }} выше 2 с. Проверьте зависимые сервисы и загрузку.

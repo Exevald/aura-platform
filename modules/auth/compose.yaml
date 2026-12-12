@@ -5,6 +5,9 @@ services:
       context: ./modules/auth
       dockerfile: Dockerfile
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       AUTH_MYSQL_ADDRESS: mysql:3306
       AUTH_AMQP_URL: amqp://local:local@rabbitmq:5672/
       AUTH_DEPENDENCIES_SESSION_ADDRESS: session-service:8081

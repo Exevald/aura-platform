@@ -5,6 +5,9 @@ services:
       context: ./modules/mailer
       dockerfile: Dockerfile
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       MAILER_MYSQL_ADDRESS: mysql:3306
       MAILER_AMQP_URL: amqp://local:local@rabbitmq:5672/
       MAILER_SMTP_ADDRESS: mailpit:1025
@@ -21,6 +24,9 @@ services:
     image: distributed-programming-mailer:local
     command: [message-handler]
     environment:
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_TRACES_SAMPLE_RATIO: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: tempo:4317
       MAILER_MYSQL_ADDRESS: mysql:3306
       MAILER_AMQP_URL: amqp://local:local@rabbitmq:5672/
     ports:

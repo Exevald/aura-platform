@@ -30,6 +30,11 @@ func main() {
 func runMain() error {
 	ctx, stop := runtime.ListenOSKillSignalsContext(context.Background())
 	defer stop()
+	shutdownTracing, err := runtime.InitTracing(ctx, appID, os.Args)
+	if err != nil {
+		return err
+	}
+	defer runtime.ShutdownTracing(shutdownTracing)
 	a := &application{
 		logger: logging.New(logging.Config{
 			AppID: appID,

@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	domainevent "github.com/distributed-programming-2026/lib/event"
+	"github.com/distributed-programming-2026/lib/observability/metrics"
 )
 
 type RepositoryProvider interface {
@@ -60,10 +61,14 @@ func (s *Service) Create(ctx context.Context, v domain.Notification) (out domain
 		deliveryCtx := context.WithoutCancel(ctx)
 		if s.realtime != nil && delivery.UserID != uuid.Nil() {
 			payload, _ := json.Marshal(delivery)
-			_ = s.realtime.Publish(deliveryCtx, delivery, payload)
+			start := time.Now()
+			err2 := s.realtime.Publish(deliveryCtx, delivery, payload)
+			metrics.RecordScenario("notification_realtime", deliveryOutcome(err2), time.Since(start))
 		}
 		if s.mailer != nil && delivery.EmailRequested && delivery.RecipientEmail != "" {
-			_ = s.mailer.Send(deliveryCtx, delivery)
+			start := time.Now()
+			err2 := s.mailer.Send(deliveryCtx, delivery)
+			metrics.RecordScenario("notification_email", deliveryOutcome(err2), time.Since(start))
 		}
 	}()
 	return
@@ -97,4 +102,11 @@ func (s *Service) PutPreferences(ctx context.Context, v domain.Preferences) (out
 		return err
 	})
 	return
+}
+
+func deliveryOutcome(err error) string {
+	if err != nil {
+		return "error"
+	}
+	return "success"
 }

@@ -7,6 +7,8 @@ import (
 
 	appregistry "appreg/api/client"
 
+	observabilitygrpc "github.com/distributed-programming-2026/lib/observability/middleware/grpc"
+	runtimehttp "github.com/distributed-programming-2026/lib/runtime/http"
 	"github.com/urfave/cli/v3"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
@@ -46,7 +48,7 @@ func runWorker(ctx context.Context, logger *slog.Logger, conf config.Env) (err e
 	}
 	defer fileConn.Close()
 	dial := func(address string) (*grpc.ClientConn, error) {
-		return grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		return observabilitygrpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	}
 	editorConn, err := dial(conf.Dependencies.EditorAddress)
 	if err != nil {
@@ -86,11 +88,14 @@ func runWorker(ctx context.Context, logger *slog.Logger, conf config.Env) (err e
 		NotificationService:    serviceeditor.NewNotificationService(notificationapi.NewNotificationServiceClient(notificationConn)),
 		PublicBaseURL:          conf.Dependencies.PublicBaseURL,
 	}})
+	server, err := runtimehttp.NewServer(runtimehttp.Config{Address: conf.HTTP.Address, GraceTimeout: conf.App.GraceTimeout})
+	if err != nil {
+		return err
+	}
 	if err = w.Start(); err != nil {
 		return err
 	}
+	defer w.Stop()
 	logger.Info("publication worker started")
-	<-ctx.Done()
-	w.Stop()
-	return nil
+	return server.Serve(ctx)
 }
