@@ -3,8 +3,11 @@
 Локальный стек: Prometheus `http://localhost:9090`, Grafana `http://localhost:3000`,
 Mailpit `http://localhost:8025`. Запуск: `mise run local-up`. Prometheus опрашивает
 API-сервисы, gateway, message-handler процессы и RabbitMQ внутри сети Compose.
-Дашборд и правила находятся в `observability/grafana/`. Grafana получает трассы из
-Tempo; отдельный публичный порт Tempo не нужен.
+Дашборды и правила находятся в `observability/grafana/`. Помимо общего обзора,
+есть отдельные экраны для внешнего RPS через gateway, исходящих зависимостей и
+обработки событий. RPS внутренних вызовов не
+суммируется с внешним трафиком. Grafana получает трассы из Tempo; отдельный
+публичный порт Tempo не нужен.
 
 ## Контракт метрик
 
