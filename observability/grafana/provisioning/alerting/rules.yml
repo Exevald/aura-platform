@@ -5,18 +5,17 @@ groups:
   folder: Aura
   interval: 1m
   rules:
-
-  - uid: aura-target-down
-    title: Цель Prometheus недоступна
+  - uid: aura-rabbitmq-dead-letters
+    title: Сообщения в dead letter очереди RabbitMQ
     condition: alert_condition
     data:
     - refId: query
       datasourceUid: prometheus
       relativeTimeRange:
-        from: 300
+        from: 21600
         to: 0
       model:
-        expr: up{job=~"gateway|services|consumers|rabbitmq"}
+        expr: sum(rabbitmq_detailed_queue_messages{job="rabbitmq-detailed",queue=~".*[.]dead"}) or vector(0)
         refId: query
         instant: true
         range: false
@@ -34,28 +33,29 @@ groups:
       model:
         type: math
         refId: alert_condition
-        expression: $last_value < 1
-    noDataState: OK
+        expression: $last_value > 0
+    noDataState: NoData
     execErrState: Alerting
-    for: 5m
+    for: 1m
     labels:
       severity: warning
     annotations:
-      summary: Prometheus не может опросить {{ $labels.instance }}. Проверьте процесс, контейнер и /metrics.
-
-  - uid: aura-http-errors
-    title: Высокая доля HTTP 5xx
+      summary: В dead letter очередях появились сообщения
+      description: Откройте RabbitMQ и определите очередь, затем проверьте ошибку consumer и причину отказа.
+    dashboardUid: aura-events
+    panelId: 4
+  - uid: aura-rabbitmq-no-consumers
+    title: В рабочей очереди RabbitMQ нет consumers
     condition: alert_condition
     data:
     - refId: query
       datasourceUid: prometheus
       relativeTimeRange:
-        from: 300
+        from: 21600
         to: 0
       model:
-        expr: (sum by (instance) (rate(aura_http_requests_total{status=~"5.."}[5m])) or on (instance) (0 * sum by
-          (instance) (rate(aura_http_requests_total[5m])))) / clamp_min(sum by (instance) (rate(aura_http_requests_total[5m])),
-          0.001) and on (instance) (sum by (instance) (rate(aura_http_requests_total[5m])) > 0.1)
+        expr: rabbitmq_detailed_queue_messages_ready{job="rabbitmq-detailed",queue!~".*[.]dead"} and on (queue,vhost) (rabbitmq_detailed_queue_consumers{job="rabbitmq-detailed"}
+          == 0)
         refId: query
         instant: true
         range: false
@@ -73,29 +73,29 @@ groups:
       model:
         type: math
         refId: alert_condition
-        expression: $last_value > 0.05
+        expression: $last_value > 0
     noDataState: OK
     execErrState: Alerting
     for: 5m
     labels:
       severity: warning
     annotations:
-      summary: Более 5% HTTP-запросов к {{ $labels.instance }} завершаются 5xx. Проверьте зависимости и логи.
-
-  - uid: aura-grpc-errors
-    title: Высокая доля технических ошибок gRPC
+      summary: Очередь {{ $labels.queue }} содержит сообщения без consumers
+      description: Проверьте соответствующий message-handler, его подключение к RabbitMQ и логи.
+    dashboardUid: aura-events
+    panelId: 9
+  - uid: aura-api-high-5xx
+    title: Высокая доля HTTP 5xx внешнего API
     condition: alert_condition
     data:
     - refId: query
       datasourceUid: prometheus
       relativeTimeRange:
-        from: 300
+        from: 21600
         to: 0
       model:
-        expr: (sum by (instance) (rate(aura_grpc_requests_total{code=~"Internal|Unavailable|DeadlineExceeded|Unknown"}[5m]))
-          or on (instance) (0 * sum by (instance) (rate(aura_grpc_requests_total[5m])))) / clamp_min(sum by (instance)
-          (rate(aura_grpc_requests_total[5m])), 0.001) and on (instance) (sum by (instance) (rate(aura_grpc_requests_total[5m]))
-          > 0.1)
+        expr: ((sum(increase(aura_http_requests_total{job="gateway",surface="api",status=~"5.."}[5m])) or vector(0)) / clamp_min(sum(increase(aura_http_requests_total{job="gateway",surface="api"}[5m])),
+          1) > bool 0.05) and on() (sum(increase(aura_http_requests_total{job="gateway",surface="api"}[5m])) >= 20)
         refId: query
         instant: true
         range: false
@@ -113,26 +113,31 @@ groups:
       model:
         type: math
         refId: alert_condition
-        expression: $last_value > 0.05
+        expression: $last_value > 0
     noDataState: OK
-    execErrState: Alerting
-    for: 5m
+    execErrState: Error
+    for: 3m
     labels:
-      severity: warning
+      severity: critical
     annotations:
-      summary: Более 5% gRPC-запросов к {{ $labels.instance }} завершаются технической ошибкой.
-
-  - uid: aura-outbox-stale
-    title: Старое событие в outbox
+      summary: HTTP 5xx внешнего API > 5% за 5 минут
+      description: При не менее 20 запросах за 5 минут доля HTTP 5xx превысила 5%. Откройте долю 5xx и разбивку по маршрутам,
+        затем проверьте логи gateway и зависимости.
+    dashboardUid: aura-overview
+    panelId: 6
+  - uid: aura-api-high-p99
+    title: Высокая p99 задержка внешнего API
     condition: alert_condition
     data:
     - refId: query
       datasourceUid: prometheus
       relativeTimeRange:
-        from: 300
+        from: 21600
         to: 0
       model:
-        expr: aura_outbox_oldest_age_seconds
+        expr: (histogram_quantile(0.99, sum by (le) (rate(aura_http_request_duration_seconds_bucket{job="gateway",surface="api",status_class="success"}[5m])))
+          > bool 2) and on() (sum(increase(aura_http_request_duration_seconds_count{job="gateway",surface="api",status_class="success"}[5m]))
+          >= 20)
         refId: query
         instant: true
         range: false
@@ -150,31 +155,30 @@ groups:
       model:
         type: math
         refId: alert_condition
-        expression: $last_value > 60 || $last_value < 0
+        expression: $last_value > 0
     noDataState: OK
-    execErrState: Alerting
-    for: 5m
+    execErrState: Error
+    for: 3m
     labels:
-      severity: warning
+      severity: critical
     annotations:
-      summary: Outbox {{ $labels.instance }} содержит событие старше 60 с или запрос состояния завершился ошибкой.
-        Проверьте relay и MySQL.
-
-  - uid: aura-scenario-errors
-    title: Высокая доля ошибок сценария
+      summary: p99 задержки внешнего API > 2 с
+      description: При не менее 20 успешных ответах за 5 минут p99 превысила 2 секунды. Откройте p99 по маршрутам, затем проверьте
+        медленные запросы и зависимости.
+    dashboardUid: aura-overview
+    panelId: 7
+  - uid: aura-rabbitmq-growing-backlog
+    title: Растёт очередь RabbitMQ
     condition: alert_condition
     data:
     - refId: query
       datasourceUid: prometheus
       relativeTimeRange:
-        from: 300
+        from: 21600
         to: 0
       model:
-        expr: (sum by (instance, scenario) (rate(aura_scenario_operations_total{outcome="error"}[5m])) or on (instance,
-          scenario) (0 * sum by (instance, scenario) (rate(aura_scenario_operations_total{outcome=~"success|error"}[5m]))))
-          / clamp_min(sum by (instance, scenario) (rate(aura_scenario_operations_total{outcome=~"success|error"}[5m])),
-          0.001) and on (instance, scenario) (sum by (instance, scenario) (rate(aura_scenario_operations_total{outcome=~"success|error"}[5m]))
-          > 0.05)
+        expr: (rabbitmq_detailed_queue_messages_ready{job="rabbitmq-detailed",queue!~".*[.]dead"} >= 20) and on(queue,vhost)
+          (delta(rabbitmq_detailed_queue_messages_ready{job="rabbitmq-detailed",queue!~".*[.]dead"}[10m]) >= 10)
         refId: query
         instant: true
         range: false
@@ -192,28 +196,33 @@ groups:
       model:
         type: math
         refId: alert_condition
-        expression: $last_value > 0.05
+        expression: $last_value > 0
     noDataState: OK
-    execErrState: Alerting
+    execErrState: Error
     for: 5m
     labels:
       severity: warning
     annotations:
-      summary: Более 5% технических ошибок в сценарии {{ $labels.scenario }} на {{ $labels.instance }}. Проверьте
-        зависимые сервисы и логи.
-
-  - uid: aura-http-latency
-    title: Высокая задержка HTTP
+      summary: Растёт очередь {{ $labels.queue }}
+      description: В очереди {{ $labels.queue }} (vhost {{ $labels.vhost }}) ready ≥ 20 и рост ≥ 10 за 10 минут. Проверьте
+        скорость обработки, consumers и ошибки message-handler.
+    dashboardUid: aura-events
+    panelId: 5
+  - uid: aura-rabbitmq-redelivery
+    title: Высокая повторная доставка RabbitMQ
     condition: alert_condition
     data:
     - refId: query
       datasourceUid: prometheus
       relativeTimeRange:
-        from: 300
+        from: 21600
         to: 0
       model:
-        expr: histogram_quantile(0.95, sum by (instance, le) (rate(aura_http_request_duration_seconds_bucket[5m])))
-          and on (instance) (sum by (instance) (rate(aura_http_requests_total[5m])) > 0.1)
+        expr: (sum by (queue,vhost) (increase(rabbitmq_detailed_queue_messages_redelivered_total{job="rabbitmq-detailed",queue!~".*[.]dead"}[5m]))
+          >= 5) and on(queue,vhost) (sum by (queue,vhost) (increase(rabbitmq_detailed_queue_messages_redelivered_total{job="rabbitmq-detailed",queue!~".*[.]dead"}[5m]))
+          / clamp_min((sum by (queue,vhost) (increase(rabbitmq_detailed_queue_messages_delivered_ack_total{job="rabbitmq-detailed",queue!~".*[.]dead"}[5m]))
+          + sum by (queue,vhost) (increase(rabbitmq_detailed_queue_messages_delivered_total{job="rabbitmq-detailed",queue!~".*[.]dead"}[5m]))),
+          1) > 0.05)
         refId: query
         instant: true
         range: false
@@ -231,11 +240,15 @@ groups:
       model:
         type: math
         refId: alert_condition
-        expression: $last_value > 2
+        expression: $last_value > 0
     noDataState: OK
-    execErrState: Alerting
+    execErrState: Error
     for: 5m
     labels:
       severity: warning
     annotations:
-      summary: HTTP p95 на {{ $labels.instance }} выше 2 с. Проверьте зависимые сервисы и загрузку.
+      summary: Повторные доставки в очереди {{ $labels.queue }}
+      description: За 5 минут в очереди {{ $labels.queue }} (vhost {{ $labels.vhost }}) ≥ 5 повторных доставок и их доля >
+        5%. Проверьте сбои consumer, nack и повторную обработку сообщений.
+    dashboardUid: aura-events
+    panelId: 8

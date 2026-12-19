@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -54,12 +55,12 @@ func New() *Registry {
 				Subsystem: subsystem,
 				Name:      name,
 				Help:      help,
-				Buckets:   []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10},
+				Buckets:   []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2, 2.5, 5, 10},
 			}, labels)
 	}
 	r := &Registry{registry: prometheus.NewRegistry()}
-	r.httpRequests = counter("http", "requests_total", "Completed HTTP requests.", "method", "route", "status")
-	r.httpDuration = histogram("http", "request_duration_seconds", "HTTP request duration in seconds.", "method", "route")
+	r.httpRequests = counter("http", "requests_total", "Completed HTTP requests.", "method", "route", "status", "surface")
+	r.httpDuration = histogram("http", "request_duration_seconds", "HTTP request duration in seconds.", "method", "route", "surface", "status_class")
 	r.grpcRequests = counter("grpc", "requests_total", "Completed gRPC requests.", "method", "code")
 	r.grpcDuration = histogram("grpc", "request_duration_seconds", "gRPC request duration in seconds.", "method")
 	r.grpcClientRequests = counter("grpc_client", "requests_total", "Completed outbound gRPC requests.", "target", "method", "code")
@@ -126,6 +127,10 @@ func (m *Registry) HTTP(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		surface := "other"
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			surface = "api"
+		}
 		holder := &routeHolder{}
 		r = r.WithContext(context.WithValue(r.Context(), routeKey{}, holder))
 		observed := httpsnoop.CaptureMetrics(next, w, r)
@@ -136,8 +141,12 @@ func (m *Registry) HTTP(next http.Handler) http.Handler {
 		if chiCtx := chi.RouteContext(r.Context()); chiCtx != nil && chiCtx.RoutePattern() != "" {
 			route = chiCtx.RoutePattern()
 		}
-		m.httpRequests.WithLabelValues(r.Method, route, strconv.Itoa(observed.Code)).Inc()
-		m.httpDuration.WithLabelValues(r.Method, route).Observe(observed.Duration.Seconds())
+		statusClass := "success"
+		if observed.Code >= http.StatusInternalServerError {
+			statusClass = "error"
+		}
+		m.httpRequests.WithLabelValues(r.Method, route, strconv.Itoa(observed.Code), surface).Inc()
+		m.httpDuration.WithLabelValues(r.Method, route, surface, statusClass).Observe(observed.Duration.Seconds())
 	})
 }
 
