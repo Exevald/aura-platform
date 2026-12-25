@@ -12,6 +12,10 @@ config_roots = [
 ]
 
 [tools]
+k3d = "5.9.0"
+helm = "3.22.2"
+kubectl = "1.35.6"
+linkerd = "edge-26.12.4"
 go = "1.27.1"
 golangci-lint = "2.14.0"
 protoc = "36.2"
@@ -53,3 +57,20 @@ run = "python3 mise-tasks/local-env config"
 
 [tasks.local-logs]
 run = "python3 mise-tasks/local-env logs"
+
+[tasks.k8s-down]
+description = "Stop dp-local and keep its data"
+run = '''
+#!/usr/bin/env sh
+[ "$#" -eq 0 ] || exit 1
+k3d cluster stop dp-local
+'''
+
+[tasks.k8s-delete]
+description = "Delete dp-local and all its local data"
+run = '''
+#!/usr/bin/env sh
+[ "$#" -eq 0 ] || exit 1
+export KUBECONFIG="$PWD/dist/k8s/kubeconfig"
+k3d cluster delete dp-local && rm -f "$KUBECONFIG"
+'''

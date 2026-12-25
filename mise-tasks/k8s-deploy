@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#MISE description="Build and deploy one module to dp-local"
+set -euo pipefail
+if [[ $# != 1 || ! $1 =~ ^[a-z][a-z0-9_]*$ || ! -f modules/$1/deploy/name ]]; then
+    echo 'Usage: mise run k8s-deploy <module> (with modules/<module>/deploy/)' >&2
+    exit 1
+fi
+
+export KUBECONFIG="$PWD/dist/k8s/kubeconfig"
+if [[ ! -s $KUBECONFIG || $(kubectl config current-context) != k3d-dp-local ]]; then
+    echo 'Run mise run k8s-up first.' >&2
+    exit 1
+fi
+module="modules/$1"
+overlay="$module/deploy/overlays/local"
+name=$(<"$module/deploy/name")
+node=k3d-dp-local-server-0
+arch=$(kubectl get node "$node" -o jsonpath='{.status.nodeInfo.architecture}')
+
+GOARCH="$arch" mise run "//$module:build"
+image="distributed-programming-$name"
+id=$(docker build -q --platform "linux/$arch" --provenance=false "$module")
+tag=${id#sha256:}
+docker tag "$id" "$image:$tag"
+docker save --platform "linux/$arch" "$image:$tag" | docker exec -i "$node" ctr -n k8s.io images import - >/dev/null
+
+kubectl -n infra exec -i mysql-0 -- sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot' < "$module/docker/mysql/init.sql"
+# Change only the local image tag. A new build triggers a rollout without editing the module.
+kubectl kustomize "$overlay" | sed "s|^\( *image: $image:\)local$|\1$tag|" | kubectl apply -f -
+kubectl -n apps rollout status deployment -l "app.kubernetes.io/part-of=$name" --timeout=5m
+
+# Each module owns only its route keys. The gateway reads these files on startup.
+version=$(kubectl apply --server-side --field-manager="$name-routes" \
+    -k "$overlay/gateway" -o jsonpath='{.metadata.resourceVersion}')
+kubectl -n apps patch deployment gateway --type=merge \
+    -p "spec: {template: {metadata: {annotations: {gateway-routes-version: '$version'}}}}"
+kubectl -n apps rollout status deployment/gateway --timeout=3m

@@ -1,0 +1,3 @@
+resources:
+  - class.yaml
+  - gateway.yaml

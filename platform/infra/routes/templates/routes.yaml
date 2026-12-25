@@ -1,0 +1,17 @@
+{{- range $name, $route := .Values.routes }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $name }}
+  namespace: {{ $route.namespace }}
+  labels:
+    app.kubernetes.io/managed-by: dp-local
+spec:
+  parentRefs:
+    - {name: edge, namespace: apps}
+  hostnames: ["{{ $name }}.{{ required "Set domain" $.Values.domain }}"]
+  rules:
+    - backendRefs:
+        - {name: {{ $route.service }}, port: {{ $route.port }}}
+{{- end }}

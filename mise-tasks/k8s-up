@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+#MISE description="Create or start the local cluster and install the full platform"
+set -euo pipefail
+[[ $# == 0 ]] || { echo 'Usage: mise run k8s-up' >&2; exit 1; }
+
+domain=$(printf '%s' "${K8S_DOMAIN-dp.test}" | tr '[:upper:]' '[:lower:]')
+domain=${domain%.}
+label='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
+dns="^${label}(\.${label})*$"
+if [[ ${#domain} -gt 242 || ! $domain =~ $dns || ${domain##*.} =~ ^[0-9]+$ ]]; then
+    echo 'K8S_DOMAIN must be a DNS suffix without a scheme, port or path' >&2
+    exit 1
+fi
+
+# Keep the user's kubectl context untouched.
+cluster=dp-local
+export KUBECONFIG="$PWD/dist/k8s/kubeconfig"
+mkdir -p dist/k8s
+docker_security_options=$(docker info --format '{{json .SecurityOptions}}')
+if [[ $docker_security_options == *name=rootless* ]]; then
+    echo 'k3d requires a rootful Docker daemon: rootless Docker prevents k3s kubelet from opening /dev/kmsg.' >&2
+    echo 'Switch to a rootful Docker context, then rerun mise run k8s-up.' >&2
+    exit 1
+fi
+nodes=$(docker ps -a --filter "label=k3d.cluster=$cluster" --format '{{.State}}')
+if [[ -z $nodes ]]; then
+    k3d cluster create --config platform/cluster/k3d.yaml
+elif grep -qvx running <<< "$nodes"; then
+    k3d cluster start "$cluster"
+fi
+(umask 077 && k3d kubeconfig get "$cluster" > "$KUBECONFIG")
+[[ $(kubectl config current-context) == "k3d-$cluster" ]]
+kubectl wait node --all --for=condition=Ready --timeout=3m
+
+# Traefik installs the Gateway API CRDs used by Linkerd.
+kubectl apply -f platform/cluster/traefik.yaml
+for kind in gateways httproutes grpcroutes; do
+    crd="crd/$kind.gateway.networking.k8s.io"
+    kubectl wait --for=create "$crd" --timeout=8m
+    kubectl wait --for=condition=Established "$crd" --timeout=2m
+done
+injector=$(kubectl -n linkerd get deploy/linkerd-proxy-injector --ignore-not-found -o name)
+if [[ -z $injector ]]; then
+    linkerd install --crds | kubectl apply -f -
+    linkerd install | kubectl apply -f -
+fi
+linkerd check --wait 10m
+kubectl apply -k platform/gateway-api/overlays/local
+kubectl -n apps wait gateway.gateway.networking.k8s.io/edge --for=condition=Programmed --timeout=3m
+
+# The published Go gateway is amd64 only. Cache a native build for the node.
+node="k3d-$cluster-server-0"
+arch=$(kubectl get node "$node" -o jsonpath='{.status.nodeInfo.architecture}')
+image=dp-gateway:v0.0.1
+if [[ $(docker image inspect --format '{{.Architecture}}' "$image" 2>/dev/null) != "$arch" ]]; then
+    src=$(mktemp -d)
+    trap 'rm -rf "$src"' EXIT
+    git clone --quiet --depth 1 --branch v0.0.1 https://github.com/distributed-programming-2026/gateway.git "$src"
+    [[ $(git -C "$src" rev-parse HEAD) == f29ebb4b9ad247405cd7e2bcbc456d22f5f5ae91 ]]
+    (cd "$src" && GOARCH="$arch" GOWORK=off IMAGE="$image" MISE_TRUSTED_CONFIG_PATHS="$PWD" mise run image)
+fi
+docker save --platform "linux/$arch" "$image" | docker exec -i "$node" ctr -n k8s.io images import - >/dev/null
+kubectl apply -k platform/gateway/overlays/local
+kubectl -n apps rollout status deployment/gateway --timeout=5m
+
+helm upgrade --install data platform/infra/data -n infra --wait --timeout 15m \
+    --set-string "stores.minio.env.MINIO_BROWSER_REDIRECT_URL=http://minio.$domain:8080"
+helm upgrade --install observability platform/infra/observability -n infra --wait --timeout 15m
+kubectl -n infra exec -i mysql-0 -- sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot' \
+    < platform/infra/temporal/init.sql
+helm upgrade --install temporal temporal --repo https://go.temporal.io/helm-charts \
+    --version 1.10.0 -n temporal -f platform/infra/temporal/values.yaml --wait --timeout 15m
+
+helm template routes platform/infra/routes --set-string "domain=$domain" | kubectl apply -f -
+echo 'Add this line to /etc/hosts:'
+kubectl get httproutes.gateway.networking.k8s.io -A -l app.kubernetes.io/managed-by=dp-local \
+    -o jsonpath='{"127.0.0.1"}{range .items[*]}{" "}{.spec.hostnames[0]}{end}{"\n"}'

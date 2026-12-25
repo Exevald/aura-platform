@@ -1,0 +1,27 @@
+server:
+  replicaCount: 1
+  config:
+    persistence:
+      numHistoryShards: 4
+      datastores:
+        default:
+          sql: &mysql
+            pluginName: mysql8
+            driverName: mysql8
+            connectAddr: mysql.infra.svc.cluster.local:3306
+            connectProtocol: tcp
+            databaseName: temporal
+            user: temporal
+            password: local-temporal
+            createDatabase: false
+            manageSchema: true
+            maxConns: 5
+            maxIdleConns: 2
+        visibility:
+          sql:
+            <<: *mysql
+            databaseName: temporal_visibility
+    namespaces:
+      create: true
+admintools:
+  enabled: false

@@ -1,0 +1,8 @@
+routes:
+  api:        {namespace: apps,     service: gateway,      port: 80}
+  rabbitmq:   {namespace: infra,    service: rabbitmq,     port: 15672}
+  minio:      {namespace: infra,    service: minio,        port: 9001}
+  s3:         {namespace: infra,    service: minio,        port: 9000}
+  grafana:    {namespace: infra,    service: grafana,      port: 3000}
+  prometheus: {namespace: infra,    service: prometheus,   port: 9090}
+  temporal:   {namespace: temporal, service: temporal-web, port: 8080}

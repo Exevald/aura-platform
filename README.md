@@ -35,7 +35,8 @@ Appreg формирует YAML-маршруты для gateway перед зап
 Внешний HTTP-порт можно изменить через `LOCAL_WEB_PORT`; итоговые адреса
 `local-up` печатает после запуска.
 
-Корневой `compose.yaml` содержит MySQL, RabbitMQ, MinIO, Mailpit, Temporal (UI на `http://localhost:8080`), Prometheus и Grafana. Каждый модуль описывает
+Корневой `compose.yaml` содержит MySQL, RabbitMQ, MinIO, Mailpit, Temporal (UI на `http://localhost:8080`), Prometheus и
+Grafana. Каждый модуль описывает
 свои сервисы, очередь, настройки подключения и подготовку базы у себя.
 
 Prometheus доступен на `http://localhost:9090`, Grafana — на `http://localhost:3000`.
@@ -71,6 +72,48 @@ mise run local-down
 `X-Workspace-ID`; gateway проверяет сессию, членство в workspace и доступ к модулю.
 Подробности контрактов и гарантий находятся в README соответствующих сервисов.
 
+## Инфраструктура Kubernetes
+
+[Платформа](platform/README.md) поднимает локальный кластер, Linkerd, Gateway API,
+Go gateway и инфраструктурные сервисы. Кластер можно подготовить до создания модулей.
+По умолчанию адреса находятся в `dp.test`. Чтобы [задать свой домен](platform/README.md#домен),
+установите `K8S_DOMAIN` перед запуском команд.
+
+```sh
+mise trust
+mise install
+mise run k8s-up
+```
+
+Добавьте в `/etc/hosts` строку, которую напечатает `k8s-up`.
+Проверьте [статус gateway](http://api.dp.test:8080/gateway/status).
+
+| Команда                       | Действие                                                            |
+|-------------------------------|---------------------------------------------------------------------|
+| `mise run k8s-up`             | Создать или запустить кластер и установить всю инфраструктуру       |
+| `mise run k8s-deploy billing` | Собрать и развернуть модуль `billing`                               |
+| `mise run k8s-down`           | Остановить кластер с сохранением данных                             |
+| `mise run k8s-delete`         | **Удалить кластер со всеми данными**, включая данные других модулей |
+
+## Модуль в Kubernetes
+
+После запуска платформы создайте модуль. Если модуль уже сгенерирован с каталогом
+`deploy/`, начните со второй команды.
+
+```sh
+mise run generate-module billing
+mise run k8s-deploy billing
+```
+
+Генератор создаёт рабочий пример Kustomize в `modules/billing/deploy/`.
+В `base/` находятся Deployment сервиса и обработчика, их ServiceAccount и сетевой
+Service. В `overlays/local/` задаются namespace, образ, переменные, Secret и маршруты
+gateway. Каждый модуль можно менять и разворачивать отдельно. `k8s-up` управляет
+только платформой.
+
+После изменения кода или конфигурации повторите `mise run k8s-deploy billing`.
+Пример HTTP-запроса есть в README сгенерированного модуля.
+
 ## Новый модуль и миграции
 
 ```sh
@@ -105,7 +148,8 @@ mise run check-generator
 
 `all` выполняет генерацию, tidy, Linux-сборку, unit и интеграционные тесты, lint. Интеграционные
 проверки запускаются последовательно; задача останавливается на первой ошибке.
-`publication-e2e` запускается после `local-up` и проверяет публикацию через gateway и реальные сервисы; адрес задаётся `AURA_E2E_BASE_URL` (по умолчанию `http://aura-platform.test`).
+`publication-e2e` запускается после `local-up` и проверяет публикацию через gateway и реальные сервисы; адрес задаётся
+`AURA_E2E_BASE_URL` (по умолчанию `http://aura-platform.test`).
 Тесты находятся в `internal/integration-tests` и исключены из обычной задачи `test`.
 Задача mise собирает Linux-бинарник и Docker-образ модуля. Тестовая фикстура поднимает
 MySQL, RabbitMQ и при необходимости MinIO/Mailpit, сервис и consumer в общей изолированной Docker-сети.

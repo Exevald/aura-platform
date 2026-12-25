@@ -1,0 +1,13 @@
+namespace: apps
+resources:
+  - ../../base
+
+images:
+  - name: dp-gateway
+    newTag: v0.0.1
+
+configMapGenerator:
+  - name: gateway-config
+    files:
+      - gateway.yaml
+      - status.yaml
