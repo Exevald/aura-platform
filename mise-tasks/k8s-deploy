@@ -14,24 +14,44 @@ fi
 module="modules/$1"
 overlay="$module/deploy/overlays/local"
 name=$(<"$module/deploy/name")
+domain=${K8S_DOMAIN:-dp.test}
 node=k3d-dp-local-server-0
 arch=$(kubectl get node "$node" -o jsonpath='{.status.nodeInfo.architecture}')
 
 GOARCH="$arch" mise run "//$module:build"
 image="distributed-programming-$name"
-id=$(docker build -q --platform "linux/$arch" --provenance=false "$module")
+id=$(docker build -q --platform "linux/$arch" "$module")
 tag=${id#sha256:}
 docker tag "$id" "$image:$tag"
 docker save --platform "linux/$arch" "$image:$tag" | docker exec -i "$node" ctr -n k8s.io images import - >/dev/null
 
-kubectl -n infra exec -i mysql-0 -- sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot' < "$module/docker/mysql/init.sql"
-# Change only the local image tag. A new build triggers a rollout without editing the module.
-kubectl kustomize "$overlay" | sed "s|^\( *image: $image:\)local$|\1$tag|" | kubectl apply -f -
+if [[ -f $module/docker/mysql/init.sql ]]; then
+    kubectl -n infra exec -i mysql-0 -- sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot' < "$module/docker/mysql/init.sql"
+fi
+if [[ $name == gateway ]]; then
+    kubectl -n apps create configmap gateway-config --from-file="$module/config" --dry-run=client -o yaml | kubectl apply -f -
+fi
+# The image ID changes only when the image content changes.
+kubectl kustomize "$overlay" | sed -e "s|image: $image:local|image: $image:$tag|g" -e "s|__K8S_DOMAIN__|$domain|g" | kubectl apply -f -
 kubectl -n apps rollout status deployment -l "app.kubernetes.io/part-of=$name" --timeout=5m
 
-# Each module owns only its route keys. The gateway reads these files on startup.
-version=$(kubectl apply --server-side --field-manager="$name-routes" \
-    -k "$overlay/gateway" -o jsonpath='{.metadata.resourceVersion}')
-kubectl -n apps patch deployment gateway --type=merge \
-    -p "spec: {template: {metadata: {annotations: {gateway-routes-version: '$version'}}}}"
-kubectl -n apps rollout status deployment/gateway --timeout=3m
+# Appreg owns the catalogue-derived route key; other modules may own template routes.
+if [[ $name == appreg ]]; then
+    routes=$(mktemp)
+    trap 'rm -f "$routes"' EXIT
+    docker run --rm -e APPREG_CATALOGUE_PATH=/config/apps.yaml "$image:$tag" \
+        render-gateway-config --output - --base-domain "$domain" > "$routes"
+    kubectl -n apps create configmap gateway-routes --from-file="appreg-modules.yaml=$routes" --dry-run=client -o yaml |
+        kubectl apply --server-side --field-manager=appreg-routes -f -
+elif [[ -f $overlay/gateway/kustomization.yaml ]]; then
+    kubectl apply --server-side --field-manager="$name-routes" -k "$overlay/gateway"
+fi
+if [[ $name == appreg || -f $overlay/gateway/kustomization.yaml || $name == gateway ]]; then
+    if [[ -n $(kubectl -n apps get deployment -l 'app.kubernetes.io/part-of=gateway' -o name) ]]; then
+        routes_version=$(kubectl -n apps get configmap/gateway-routes --ignore-not-found -o jsonpath='{.metadata.resourceVersion}')
+        config_version=$(kubectl -n apps get configmap/gateway-config -o jsonpath='{.metadata.resourceVersion}')
+        kubectl -n apps patch deployment gateway --type=merge \
+            -p "spec: {template: {metadata: {annotations: {gateway-routes-version: '$routes_version', gateway-config-version: '$config_version'}}}}"
+        kubectl -n apps rollout status deployment/gateway --timeout=3m
+    fi
+fi

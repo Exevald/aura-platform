@@ -1,4 +1,7 @@
 {{- range $name, $route := .Values.routes }}
+{{- $hostname := printf "%s.%s" $name $.Values.domain }}
+{{- if eq $route.hostType "root" }}{{- $hostname = $.Values.domain }}{{- end }}
+{{- if eq $route.hostType "wildcard" }}{{- $hostname = printf "*.%s" $.Values.domain }}{{- end }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -9,9 +12,9 @@ metadata:
     app.kubernetes.io/managed-by: dp-local
 spec:
   parentRefs:
-    - {name: edge, namespace: apps}
-  hostnames: ["{{ $name }}.{{ required "Set domain" $.Values.domain }}"]
+    - { name: edge, namespace: apps }
+  hostnames: [ "{{ $hostname }}" ]
   rules:
     - backendRefs:
-        - {name: {{ $route.service }}, port: {{ $route.port }}}
+        - { name: {{ $route.service }}, port: {{ $route.port }}}
 {{- end }}

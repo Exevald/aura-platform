@@ -14,10 +14,10 @@ kind: Service
 metadata:
   name: {{ $name }}
 spec:
-  selector: {app: {{ $name }}}
+  selector: { app: {{ $name }}}
   ports:
     {{- range $key, $port := $component.ports }}
-    - {name: {{ $key }}, port: {{ $port }}}
+    - { name: {{ $key }}, port: {{ $port }}}
     {{- end }}
 ---
 apiVersion: apps/v1
@@ -26,10 +26,10 @@ metadata:
   name: {{ $name }}
 spec:
   selector:
-    matchLabels: {app: {{ $name }}}
+    matchLabels: { app: {{ $name }}}
   template:
     metadata:
-      labels: {app: {{ $name }}}
+      labels: { app: {{ $name }}}
       annotations:
         checksum/config: {{ $config | sha256sum | quote }}
         {{- if eq $name "grafana" }}
@@ -46,17 +46,17 @@ spec:
           args: {{ toJson . }}
           {{- end }}
           readinessProbe:
-            httpGet: {port: {{ $component.ports.http }}, path: {{ $component.ready }}}
+            httpGet: { port: {{ $component.ports.http }}, path: {{ $component.ready }}}
           volumeMounts:
-            - {name: config, mountPath: {{ $component.config }}}
+            - { name: config, mountPath: {{ $component.config }}}
             {{- if eq $name "grafana" }}
-            - {name: dashboards, mountPath: /etc/grafana/provisioning/dashboards}
+            - { name: dashboards, mountPath: /etc/grafana/provisioning/dashboards }
             {{- end }}
       volumes:
         - name: config
-          configMap: {name: {{ $name }}}
+          configMap: { name: {{ $name }}}
         {{- if eq $name "grafana" }}
         - name: dashboards
-          configMap: {name: dashboards}
+          configMap: { name: dashboards }
         {{- end }}
 {{- end }}

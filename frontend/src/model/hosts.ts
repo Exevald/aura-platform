@@ -1,7 +1,7 @@
 export type CatalogueModule = { id: string; code: string; name: string; frontendRoute: string; defaultEnabled: boolean }
 
 function baseDomain(): string {
-    return location.hostname.endsWith('.test') ? 'aura-platform.test' : 'aura-platform.com'
+    return import.meta.env.VITE_BASE_DOMAIN || (location.hostname.endsWith('.test') ? 'aura-platform.test' : 'aura-platform.com')
 }
 
 let catalogue: readonly CatalogueModule[] = []

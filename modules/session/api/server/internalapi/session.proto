@@ -31,9 +31,9 @@ message ValidateSessionResponse {
   bool persistent = 3;
 }
 
-message RevokeSessionRequest { string session_id = 1; }
+message RevokeSessionRequest {string session_id = 1;}
 message RevokeSessionResponse {}
 
-message RevokeUserSessionsRequest { string user_id = 1; }
+message RevokeUserSessionsRequest {string user_id = 1;}
 message RevokeUserSessionsResponse {}
 

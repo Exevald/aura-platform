@@ -41,11 +41,11 @@ components:
   schemas:
     createLinkInput:
       type: object
-      required: [targetURL]
+      required: [ targetURL ]
       properties: { targetURL: { type: string, format: uri, maxLength: 2048 } }
     link:
       type: object
-      required: [id, code, targetURL, shortPath, createdAt]
+      required: [ id, code, targetURL, shortPath, createdAt ]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -54,7 +54,7 @@ components:
         createdAt: { type: string, format: date-time }
     error:
       type: object
-      required: [message]
+      required: [ message ]
       properties: { message: { type: string } }
   responses:
     badRequest: { description: Bad request, content: { application/json: { schema: { $ref: '#/components/schemas/error' } } } }

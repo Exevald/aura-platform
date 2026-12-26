@@ -2,7 +2,7 @@
 
 Product service for user-owned short links.
 
-- `POST /api/shortlink/v1/links` creates a random 10-character short code for an absolute HTTP(S) URL.
+- `POST /api/shortlink/v1/links` creates a random 10-character short code for an absolute HTTP (S) URL.
 - `GET /api/shortlink/v1/links` lists links owned by the authenticated user.
 - `DELETE /api/shortlink/v1/links/{linkID}` deletes an owned link.
 - `GET /s/{code}` is public and responds with `302 Found` or `404 Not Found`.

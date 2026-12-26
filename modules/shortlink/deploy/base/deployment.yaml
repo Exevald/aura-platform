@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: shortlink-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shortlink-service
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: shortlink-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: shortlink-service
+    spec:
+      serviceAccountName: shortlink-service
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: app
+          image: distributed-programming-shortlink
+          imagePullPolicy: IfNotPresent
+          args: [ service ]
+          envFrom:
+            - configMapRef: { name: shortlink-config }
+            - secretRef: { name: shortlink-credentials }
+          ports:
+            - { name: http, containerPort: 8082 }
+            - { name: grpc, containerPort: 8081 }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }

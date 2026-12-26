@@ -8,16 +8,16 @@ protoc-gen-go-grpc = "1.6.2"
 
 [tasks.all]
 run = [
- { task = "generate" },
- { task = "modules" },
- { task = "build" },
- { task = "test" },
- { task = "integration-tests" },
- { task = "lint" },
+    { task = "generate" },
+    { task = "modules" },
+    { task = "build" },
+    { task = "test" },
+    { task = "integration-tests" },
+    { task = "lint" },
 ]
 
 [tasks.generate]
-run = [ { task = "grpc-generate" }, { task = "oapi-generate" } ]
+run = [{ task = "grpc-generate" }, { task = "oapi-generate" }]
 
 [tasks.grpc-generate]
 run = """
@@ -48,8 +48,8 @@ run = "golangci-lint run"
 
 [tasks.coverage]
 run = [
- "mkdir -p dist",
- "go test -race -count=1 -coverpkg=./internal/gateway/... -coverprofile=dist/coverage.out ./cmd ./internal/gateway/... ./internal/integration-tests",
- "go tool cover -func=dist/coverage.out",
- "go tool cover -html=dist/coverage.out -o dist/coverage.html",
+    "mkdir -p dist",
+    "go test -race -count=1 -coverpkg=./internal/gateway/... -coverprofile=dist/coverage.out ./cmd ./internal/gateway/... ./internal/integration-tests",
+    "go tool cover -func=dist/coverage.out",
+    "go tool cover -html=dist/coverage.out -o dist/coverage.html",
 ]

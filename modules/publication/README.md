@@ -71,7 +71,8 @@ sequenceDiagram
 
 После `Activate` страница уже доступна. Ошибка уведомлений не отменяет публикацию: статус доставки становится `failed`.
 Идемпотентность запуска задаёт заголовок `Idempotency-Key`; Temporal workflow ID и Shortlink ID также стабильны для
-каждой публикации. Копии вложений хранятся через Filestorage, текст и состояние — в MySQL. На старте сервис повторно запускает
+каждой публикации. Копии вложений хранятся через Filestorage, текст и состояние — в MySQL. На старте сервис повторно
+запускает
 незавершённые процессы; удаление документа поступает через событие `editor.DocumentChanged`.
 
 ## API
@@ -102,13 +103,15 @@ mise run local-up
 как и в остальных модулях Aura, не хранится в Git. Команды `editorAdapter`, `worker` и `message-handler` запускаются
 отдельными контейнерами. Temporal UI доступен на `http://localhost:8080`.
 
-Основные настройки: `PUBLICATION_TEMPORAL_ADDRESS`, `PUBLICATION_TEMPORAL_NAMESPACE`, `PUBLICATION_DEPENDENCIES_FILESTORAGE_ADDRESS`,
+Основные настройки: `PUBLICATION_TEMPORAL_ADDRESS`, `PUBLICATION_TEMPORAL_NAMESPACE`,
+`PUBLICATION_DEPENDENCIES_FILESTORAGE_ADDRESS`,
 `PUBLICATION_DEPENDENCIES_*`, `PUBLICATION_MYSQL_*`. Локальные значения заданы в `config/config.go` и `compose.yaml`.
 
 ## Проверки сценария
 
 `mise run //modules/publication:integration-tests` поднимает изолированные MySQL, RabbitMQ и Temporal, сервис и
-message handler. Worker работает в тестовом процессе; Editor, Filestorage, Shortlink, Workspace и Notification заменены управляемыми
+message handler. Worker работает в тестовом процессе; Editor, Filestorage, Shortlink, Workspace и Notification заменены
+управляемыми
 gRPC-сервисами. Так проверяются настоящие выполнение workflow, хранилища и HTTP API с воспроизводимыми ошибками внешних
 модулей.
 

@@ -10,7 +10,7 @@ kubeAPI:
   hostIP: "127.0.0.1"
 ports:
   - port: 127.0.0.1:8080:80
-    nodeFilters: [loadbalancer]
+    nodeFilters: [ loadbalancer ]
 options:
   kubeconfig:
     updateDefaultKubeconfig: false

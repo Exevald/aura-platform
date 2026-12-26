@@ -1,6 +1,6 @@
 limit.maxIDLength:
   - value: 255
-    constraints: {}
+    constraints: { }
 system.forceSearchAttributesCacheRefreshOnRead:
   - value: true
-    constraints: {}
+    constraints: { }

@@ -6,4 +6,4 @@ proxyTimeouts:
   timeout: 60s
   idleTimeout: 600s
 internalHeaders:
-  headers: [X-Auth-Account, X-Auth-User]
+  headers: [ X-Auth-Account, X-Auth-User ]

@@ -75,21 +75,21 @@ components:
     projectID: { name: projectID, in: path, required: true, schema: { type: string, format: uuid } }
     taskID: { name: taskID, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
-    projectInput: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 120 } } }
+    projectInput: { type: object, required: [ name ], properties: { name: { type: string, minLength: 1, maxLength: 120 } } }
     project:
       allOf:
         - { $ref: '#/components/schemas/projectInput' }
         - type: object
-          required: [id, workspaceID, createdAt, updatedAt]
+          required: [ id, workspaceID, createdAt, updatedAt ]
           properties: { id: { type: string, format: uuid }, workspaceID: { type: string, format: uuid }, createdAt: { type: string, format: date-time }, updatedAt: { type: string, format: date-time } }
     taskInput:
       type: object
-      required: [title, description, status, priority, syncToCalendar]
+      required: [ title, description, status, priority, syncToCalendar ]
       properties:
         title: { type: string, minLength: 1, maxLength: 255 }
         description: { type: string }
-        status: { type: string, enum: [todo, in_progress, done] }
-        priority: { type: string, enum: [low, normal, high] }
+        status: { type: string, enum: [ todo, in_progress, done ] }
+        priority: { type: string, enum: [ low, normal, high ] }
         assigneeUserID: { type: string, format: uuid }
         dueAt: { type: string, format: date-time }
         syncToCalendar: { type: boolean }
@@ -99,13 +99,13 @@ components:
       allOf:
         - { $ref: '#/components/schemas/taskInput' }
         - type: object
-          required: [version]
+          required: [ version ]
           properties: { version: { type: integer, format: int64, minimum: 1 } }
     task:
       allOf:
         - { $ref: '#/components/schemas/taskInput' }
         - type: object
-          required: [id, projectID, version, createdAt, updatedAt]
+          required: [ id, projectID, version, createdAt, updatedAt ]
           properties:
             id: { type: string, format: uuid }
             projectID: { type: string, format: uuid }
@@ -113,7 +113,7 @@ components:
             version: { type: integer, format: int64 }
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
-    error: { type: object, required: [message], properties: { message: { type: string } } }
+    error: { type: object, required: [ message ], properties: { message: { type: string } } }
   responses:
     badRequest: { description: Bad request, content: { application/json: { schema: { $ref: '#/components/schemas/error' } } } }
     notFound: { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/error' } } } }

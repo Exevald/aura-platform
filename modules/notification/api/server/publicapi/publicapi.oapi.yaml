@@ -35,7 +35,7 @@ components:
   schemas:
     notification:
       type: object
-      required: [id, kind, title, body, read, createdAt]
+      required: [ id, kind, title, body, read, createdAt ]
       properties:
         id: { type: string, format: uuid }
         workspaceID: { type: string, format: uuid }
@@ -46,9 +46,9 @@ components:
         createdAt: { type: string, format: date-time }
     preferences:
       type: object
-      required: [inApp, email]
+      required: [ inApp, email ]
       properties: { inApp: { type: boolean }, email: { type: boolean } }
-    error: { type: object, required: [message], properties: { message: { type: string } } }
+    error: { type: object, required: [ message ], properties: { message: { type: string } } }
   responses:
     notFound: { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/error' } } } }
     unavailable: { description: Unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/error' } } } }

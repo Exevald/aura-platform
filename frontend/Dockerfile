@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+ARG VITE_BASE_DOMAIN=aura-platform.test
 RUN npm run build
 
 FROM nginx:1.29-alpine

@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+spec:
+  selector:
+    matchLabels: { app: gateway }
+  template:
+    metadata:
+      labels: { app: gateway, app.kubernetes.io/name: gateway }
+    spec:
+      serviceAccountName: gateway
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: gateway
+          image: distributed-programming-gateway
+          imagePullPolicy: IfNotPresent
+          args: [ service, --config, /config ]
+          env:
+            - { name: OTEL_TRACES_ENABLED, value: "true" }
+            - { name: OTEL_TRACES_SAMPLE_RATIO, value: "1" }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "tempo.infra.svc.cluster.local:4317" }
+          ports:
+            - { name: http, containerPort: 8000 }
+            - { name: health, containerPort: 15000 }
+          startupProbe:
+            httpGet: { path: /healthz, port: health }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /readyz, port: health }
+          livenessProbe:
+            httpGet: { path: /healthz, port: health }
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+      volumes:
+        - name: config
+          projected:
+            sources:
+              - configMap: { name: gateway-config }
+              - configMap: { name: gateway-routes, optional: true }

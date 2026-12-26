@@ -13,7 +13,7 @@ routes:
       old: '^/backend/(.*)$'
       new: '/$1'
     target: backend:8082
-    allowedMethods: [GET, POST]
+    allowedMethods: [ GET, POST ]
     interceptors:
       - id: session
       - id: authz

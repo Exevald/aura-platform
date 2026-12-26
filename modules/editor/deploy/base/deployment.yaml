@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: editor-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: editor-service
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: editor-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: editor-service
+    spec:
+      serviceAccountName: editor-service
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: app
+          image: distributed-programming-editor
+          imagePullPolicy: IfNotPresent
+          args: [ service ]
+          envFrom:
+            - configMapRef: { name: editor-config }
+            - secretRef: { name: editor-credentials }
+          ports:
+            - { name: http, containerPort: 8082 }
+            - { name: grpc, containerPort: 8081 }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }

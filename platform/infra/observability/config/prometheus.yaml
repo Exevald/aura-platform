@@ -3,17 +3,17 @@ global:
 scrape_configs:
   - job_name: prometheus
     static_configs:
-      - targets: ["localhost:9090"]
+      - targets: [ "localhost:9090" ]
   - job_name: tempo
     static_configs:
-      - targets: ["tempo:3200"]
+      - targets: [ "tempo:3200" ]
   - job_name: linkerd-proxy
     kubernetes_sd_configs:
       - role: pod
-        namespaces: {names: [apps]}
+        namespaces: { names: [ apps ] }
     relabel_configs:
-      - source_labels: [__meta_kubernetes_pod_container_name, __meta_kubernetes_pod_container_port_number]
+      - source_labels: [ __meta_kubernetes_pod_container_name, __meta_kubernetes_pod_container_port_number ]
         regex: "linkerd-proxy;4191"
         action: keep
-      - source_labels: [__meta_kubernetes_pod_name]
+      - source_labels: [ __meta_kubernetes_pod_name ]
         target_label: pod

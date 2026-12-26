@@ -6,7 +6,7 @@ services:
     ports:
       - "${LOCAL_MYSQL_PORT:-3306}:3306"
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "--protocol=tcp", "-h", "127.0.0.1"]
+      test: [ "CMD", "mysqladmin", "ping", "--protocol=tcp", "-h", "127.0.0.1" ]
       interval: 2s
       timeout: 5s
       retries: 60
@@ -22,7 +22,7 @@ services:
       - "${LOCAL_AMQP_PORT:-5672}:5672"
       - "${LOCAL_AMQP_MANAGEMENT_PORT:-15672}:15672"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
       interval: 5s
       timeout: 10s
       retries: 30
@@ -32,7 +32,7 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.5.0
-    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=35d"]
+    command: [ "--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=35d" ]
     ports:
       - "127.0.0.1:${LOCAL_PROMETHEUS_PORT:-9090}:9090"
     volumes:
@@ -41,7 +41,7 @@ services:
 
   tempo:
     image: grafana/tempo:2.9.5
-    command: ["-config.file=/etc/tempo/config.yaml"]
+    command: [ "-config.file=/etc/tempo/config.yaml" ]
     volumes:
       - ./observability/tempo/config.yaml:/etc/tempo/config.yaml:ro
       - tempo-data:/var/tempo
@@ -68,7 +68,7 @@ services:
 
   minio:
     image: dappros/minio:RELEASE.2025-09-07T16-13-09Z
-    command: ["server", "/data", "--console-address", ":9001"]
+    command: [ "server", "/data", "--console-address", ":9001" ]
     environment:
       MINIO_ROOT_USER: local
       MINIO_ROOT_PASSWORD: local-minio-password
@@ -76,7 +76,7 @@ services:
       - "${LOCAL_MINIO_PORT:-9000}:9000"
       - "${LOCAL_MINIO_CONSOLE_PORT:-9001}:9001"
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: [ "CMD", "mc", "ready", "local" ]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -89,7 +89,7 @@ services:
       - "${LOCAL_SMTP_PORT:-1025}:1025"
       - "${LOCAL_MAILPIT_PORT:-8025}:8025"
     healthcheck:
-      test: ["CMD", "/mailpit", "readyz"]
+      test: [ "CMD", "/mailpit", "readyz" ]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -98,7 +98,7 @@ services:
     image: temporalio/admin-tools:1.32.2
     environment:
       SQL_PASSWORD: local-root
-    entrypoint: ["sh", "-euc"]
+    entrypoint: [ "sh", "-euc" ]
     command:
       - |
         for db in temporal temporal_visibility; do
@@ -127,7 +127,7 @@ services:
     volumes:
       - ./docker/temporal/dynamicconfig:/etc/temporal/config/dynamicconfig:ro
     healthcheck:
-      test: ["CMD", "nc", "-z", "localhost", "7233"]
+      test: [ "CMD", "nc", "-z", "localhost", "7233" ]
       interval: 2s
       timeout: 3s
       start_period: 30s
@@ -140,7 +140,7 @@ services:
     image: temporalio/admin-tools:1.32.2
     environment:
       TEMPORAL_ADDRESS: temporal:7233
-    entrypoint: ["sh", "-euc"]
+    entrypoint: [ "sh", "-euc" ]
     command:
       - |
         until temporal operator cluster health; do sleep 2; done

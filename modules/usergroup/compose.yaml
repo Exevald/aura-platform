@@ -24,7 +24,7 @@ services:
 
   usergroup-message-handler:
     image: distributed-programming-usergroup:local
-    command: [message-handler]
+    command: [ message-handler ]
     environment:
       OTEL_TRACES_ENABLED: "true"
       OTEL_TRACES_SAMPLE_RATIO: "1"

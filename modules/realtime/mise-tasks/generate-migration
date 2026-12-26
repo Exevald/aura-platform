@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-#MISE description="Generate and register a MySQL migration"
+# MISE description="Generate and register a MySQL migration"
 
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
 import time
-
+from pathlib import Path
 
 if len(sys.argv) < 2:
     sys.exit('Usage: mise run //modules/realtime:generate-migration "Description"')
 
 module_root = Path(__file__).resolve().parent.parent
 migration_dir = module_root / "internal/realtime/infra/mysql/migrations"
-versions = [int(path.stem.removeprefix("version")) for path in migration_dir.glob("version*.go") if re.fullmatch(r"version[0-9]+", path.stem)]
+versions = [int(path.stem.removeprefix("version")) for path in migration_dir.glob("version*.go") if
+            re.fullmatch(r"version[0-9]+", path.stem)]
 version = max(int(time.time()), max(versions, default=0) + 1)
 description = json.dumps(" ".join(sys.argv[1:]), ensure_ascii=False)
 factory = migration_dir / "factory.go"

@@ -23,7 +23,7 @@ components:
   schemas:
     file:
       type: object
-      required: [id, workspaceID, ownerUserID, fileName, contentType, sizeBytes, checksumSHA256, createdAt]
+      required: [ id, workspaceID, ownerUserID, fileName, contentType, sizeBytes, checksumSHA256, createdAt ]
       properties:
         id: { type: string, format: uuid }
         workspaceID: { type: string, format: uuid }
@@ -33,7 +33,7 @@ components:
         sizeBytes: { type: integer, format: int64 }
         checksumSHA256: { type: string }
         createdAt: { type: string, format: date-time }
-    error: { type: object, required: [message], properties: { message: { type: string } } }
+    error: { type: object, required: [ message ], properties: { message: { type: string } } }
   responses:
     notFound: { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/error' } } } }
     unavailable: { description: Unavailable, content: { application/json: { schema: { $ref: '#/components/schemas/error' } } } }

@@ -73,22 +73,22 @@ components:
   schemas:
     groupInput:
       type: object
-      required: [name]
+      required: [ name ]
       properties: { name: { type: string, minLength: 1, maxLength: 120 } }
     memberInput:
       type: object
-      required: [email]
+      required: [ email ]
       properties: { email: { type: string, format: email } }
     member:
       type: object
-      required: [userID, email, displayName]
+      required: [ userID, email, displayName ]
       properties:
         userID: { type: string, format: uuid }
         email: { type: string, format: email }
         displayName: { type: string }
     group:
       type: object
-      required: [id, workspaceID, ownerUserID, name, members, createdAt, updatedAt]
+      required: [ id, workspaceID, ownerUserID, name, members, createdAt, updatedAt ]
       properties:
         id: { type: string, format: uuid }
         workspaceID: { type: string, format: uuid }
@@ -97,7 +97,7 @@ components:
         members: { type: array, items: { $ref: '#/components/schemas/member' } }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
-    error: { type: object, required: [message], properties: { message: { type: string } } }
+    error: { type: object, required: [ message ], properties: { message: { type: string } } }
   responses:
     badRequest: { description: Invalid request, content: { application/json: { schema: { $ref: '#/components/schemas/error' } } } }
     notFound: { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/error' } } } }

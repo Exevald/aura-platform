@@ -29,7 +29,7 @@ paths:
                   payload:
                     $ref: '#/components/schemas/interceptDecision'
                 required:
-                - payload
+                  - payload
 components:
   schemas:
     header:
@@ -41,8 +41,8 @@ components:
         value:
           type: string
       required:
-      - key
-      - value
+        - key
+        - value
     headerValues:
       type: object
       additionalProperties: false
@@ -55,8 +55,8 @@ components:
             type: string
           minItems: 1
       required:
-      - key
-      - values
+        - key
+        - values
     headerMutation:
       type: object
       additionalProperties: false
@@ -92,12 +92,12 @@ components:
           items:
             $ref: '#/components/schemas/header'
       required:
-      - method
-      - scheme
-      - authority
-      - path
-      - rawQuery
-      - headers
+        - method
+        - scheme
+        - authority
+        - path
+        - rawQuery
+        - headers
     gatewayError:
       type: object
       additionalProperties: false
@@ -107,7 +107,7 @@ components:
         interceptorId:
           type: string
       required:
-      - code
+        - code
     processingContext:
       type: object
       additionalProperties: false
@@ -127,10 +127,10 @@ components:
         gatewayError:
           $ref: '#/components/schemas/gatewayError'
       required:
-      - requestId
-      - request
-      - pathParameters
-      - parameters
+        - requestId
+        - request
+        - pathParameters
+        - parameters
     httpRequestHeaders:
       type: object
       additionalProperties: false
@@ -142,8 +142,8 @@ components:
         endOfStream:
           type: boolean
       required:
-      - headers
-      - endOfStream
+        - headers
+        - endOfStream
     httpResponseHeaders:
       type: object
       additionalProperties: false
@@ -159,9 +159,9 @@ components:
         endOfStream:
           type: boolean
       required:
-      - headers
-      - statusCode
-      - endOfStream
+        - headers
+        - statusCode
+        - endOfStream
     httpBody:
       type: object
       additionalProperties: false
@@ -174,8 +174,8 @@ components:
         endOfStream:
           type: boolean
       required:
-      - data
-      - endOfStream
+        - data
+        - endOfStream
     httpTrailers:
       type: object
       additionalProperties: false
@@ -185,7 +185,7 @@ components:
           items:
             $ref: '#/components/schemas/header'
       required:
-      - trailers
+        - trailers
     bodyMutation:
       type: object
       additionalProperties: false
@@ -196,7 +196,7 @@ components:
           description: Base64-encoded arbitrary bytes; empty string represents an
             empty body.
       required:
-      - data
+        - data
     requestMutation:
       type: object
       additionalProperties: false
@@ -216,7 +216,7 @@ components:
         responseType:
           type: string
           enum:
-          - continueResponse
+            - continueResponse
         headerMutation:
           $ref: '#/components/schemas/headerMutation'
         bodyMutation:
@@ -232,7 +232,7 @@ components:
         responseHeaderMutation:
           $ref: '#/components/schemas/headerMutation'
       required:
-      - responseType
+        - responseType
     immediateResponse:
       type: object
       additionalProperties: false
@@ -240,7 +240,7 @@ components:
         responseType:
           type: string
           enum:
-          - immediateResponse
+            - immediateResponse
         statusCode:
           type: integer
           minimum: 200
@@ -255,10 +255,10 @@ components:
           description: Base64-encoded arbitrary bytes; empty string represents an
             empty body.
       required:
-      - responseType
-      - statusCode
-      - headers
-      - body
+        - responseType
+        - statusCode
+        - headers
+        - body
     requestHeadersEvent:
       type: object
       additionalProperties: false
@@ -266,15 +266,15 @@ components:
         eventType:
           type: string
           enum:
-          - requestHeaders
+            - requestHeaders
         context:
           $ref: '#/components/schemas/processingContext'
         event:
           $ref: '#/components/schemas/httpRequestHeaders'
       required:
-      - eventType
-      - context
-      - event
+        - eventType
+        - context
+        - event
     responseHeadersEvent:
       type: object
       additionalProperties: false
@@ -282,15 +282,15 @@ components:
         eventType:
           type: string
           enum:
-          - responseHeaders
+            - responseHeaders
         context:
           $ref: '#/components/schemas/processingContext'
         event:
           $ref: '#/components/schemas/httpResponseHeaders'
       required:
-      - eventType
-      - context
-      - event
+        - eventType
+        - context
+        - event
     requestBodyEvent:
       type: object
       additionalProperties: false
@@ -298,15 +298,15 @@ components:
         eventType:
           type: string
           enum:
-          - requestBody
+            - requestBody
         context:
           $ref: '#/components/schemas/processingContext'
         event:
           $ref: '#/components/schemas/httpBody'
       required:
-      - eventType
-      - context
-      - event
+        - eventType
+        - context
+        - event
     responseBodyEvent:
       type: object
       additionalProperties: false
@@ -314,15 +314,15 @@ components:
         eventType:
           type: string
           enum:
-          - responseBody
+            - responseBody
         context:
           $ref: '#/components/schemas/processingContext'
         event:
           $ref: '#/components/schemas/httpBody'
       required:
-      - eventType
-      - context
-      - event
+        - eventType
+        - context
+        - event
     requestTrailersEvent:
       type: object
       additionalProperties: false
@@ -330,15 +330,15 @@ components:
         eventType:
           type: string
           enum:
-          - requestTrailers
+            - requestTrailers
         context:
           $ref: '#/components/schemas/processingContext'
         event:
           $ref: '#/components/schemas/httpTrailers'
       required:
-      - eventType
-      - context
-      - event
+        - eventType
+        - context
+        - event
     responseTrailersEvent:
       type: object
       additionalProperties: false
@@ -346,23 +346,23 @@ components:
         eventType:
           type: string
           enum:
-          - responseTrailers
+            - responseTrailers
         context:
           $ref: '#/components/schemas/processingContext'
         event:
           $ref: '#/components/schemas/httpTrailers'
       required:
-      - eventType
-      - context
-      - event
+        - eventType
+        - context
+        - event
     interceptRequest:
       oneOf:
-      - $ref: '#/components/schemas/requestHeadersEvent'
-      - $ref: '#/components/schemas/responseHeadersEvent'
-      - $ref: '#/components/schemas/requestBodyEvent'
-      - $ref: '#/components/schemas/responseBodyEvent'
-      - $ref: '#/components/schemas/requestTrailersEvent'
-      - $ref: '#/components/schemas/responseTrailersEvent'
+        - $ref: '#/components/schemas/requestHeadersEvent'
+        - $ref: '#/components/schemas/responseHeadersEvent'
+        - $ref: '#/components/schemas/requestBodyEvent'
+        - $ref: '#/components/schemas/responseBodyEvent'
+        - $ref: '#/components/schemas/requestTrailersEvent'
+        - $ref: '#/components/schemas/responseTrailersEvent'
       discriminator:
         propertyName: eventType
         mapping:
@@ -374,8 +374,8 @@ components:
           responseTrailers: '#/components/schemas/responseTrailersEvent'
     interceptDecision:
       oneOf:
-      - $ref: '#/components/schemas/continueResponse'
-      - $ref: '#/components/schemas/immediateResponse'
+        - $ref: '#/components/schemas/continueResponse'
+        - $ref: '#/components/schemas/immediateResponse'
       discriminator:
         propertyName: responseType
         mapping:

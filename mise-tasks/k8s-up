@@ -48,30 +48,36 @@ linkerd check --wait 10m
 kubectl apply -k platform/gateway-api/overlays/local
 kubectl -n apps wait gateway.gateway.networking.k8s.io/edge --for=condition=Programmed --timeout=3m
 
-# The published Go gateway is amd64 only. Cache a native build for the node.
-node="k3d-$cluster-server-0"
-arch=$(kubectl get node "$node" -o jsonpath='{.status.nodeInfo.architecture}')
-image=dp-gateway:v0.0.1
-if [[ $(docker image inspect --format '{{.Architecture}}' "$image" 2>/dev/null) != "$arch" ]]; then
-    src=$(mktemp -d)
-    trap 'rm -rf "$src"' EXIT
-    git clone --quiet --depth 1 --branch v0.0.1 https://github.com/distributed-programming-2026/gateway.git "$src"
-    [[ $(git -C "$src" rev-parse HEAD) == f29ebb4b9ad247405cd7e2bcbc456d22f5f5ae91 ]]
-    (cd "$src" && GOARCH="$arch" GOWORK=off IMAGE="$image" MISE_TRUSTED_CONFIG_PATHS="$PWD" mise run image)
-fi
-docker save --platform "linux/$arch" "$image" | docker exec -i "$node" ctr -n k8s.io images import - >/dev/null
-kubectl apply -k platform/gateway/overlays/local
-kubectl -n apps rollout status deployment/gateway --timeout=5m
-
 helm upgrade --install data platform/infra/data -n infra --wait --timeout 15m \
     --set-string "stores.minio.env.MINIO_BROWSER_REDIRECT_URL=http://minio.$domain:8080"
 helm upgrade --install observability platform/infra/observability -n infra --wait --timeout 15m
+kubectl apply -f platform/infra/mailpit.yaml
+kubectl -n infra rollout status deployment/mailpit --timeout=5m
 kubectl -n infra exec -i mysql-0 -- sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot' \
     < platform/infra/temporal/init.sql
 helm upgrade --install temporal temporal --repo https://go.temporal.io/helm-charts \
     --version 1.10.0 -n temporal -f platform/infra/temporal/values.yaml --wait --timeout 15m
 
 helm template routes platform/infra/routes --set-string "domain=$domain" | kubectl apply -f -
+
+# Deploy dependencies before services that connect to them at startup.
+deploy_order=(user session appreg filestorage mailer realtime auditor planner shortlink workspace
+    usergroup auth bff editor notification calendar access registerer publication)
+for module in "${deploy_order[@]}"; do
+    mise run k8s-deploy "$module"
+done
+for path in modules/*/deploy/name; do
+    module=${path#modules/}
+    module=${module%%/*}
+    [[ $module == gateway || " ${deploy_order[*]} " == *" $module "* ]] && continue
+    mise run k8s-deploy "$module"
+done
+mise run k8s-deploy-frontend
+mise run k8s-deploy gateway
+
 echo 'Add this line to /etc/hosts:'
-kubectl get httproutes.gateway.networking.k8s.io -A -l app.kubernetes.io/managed-by=dp-local \
-    -o jsonpath='{"127.0.0.1"}{range .items[*]}{" "}{.spec.hostnames[0]}{end}{"\n"}'
+hosts=("$domain" "api.$domain" "grafana.$domain" "mailpit.$domain" "minio.$domain" \
+    "prometheus.$domain" "rabbitmq.$domain" "s3.$domain" "temporal.$domain")
+while read -r code; do hosts+=("$code.$domain"); done \
+    < <(awk '/^[[:space:]]*code:/ {print $2}' modules/appreg/config/apps.yaml)
+printf '127.0.0.1 %s\n' "${hosts[*]}"

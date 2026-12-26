@@ -1,18 +1,18 @@
 components:
   prometheus:
     image: prom/prometheus:v3.8.1
-    args: [--config.file=/config/prometheus.yaml, --storage.tsdb.path=/tmp/prometheus, --storage.tsdb.retention.time=6h]
-    ports: {http: 9090}
+    args: [ --config.file=/config/prometheus.yaml, --storage.tsdb.path=/tmp/prometheus, --storage.tsdb.retention.time=6h ]
+    ports: { http: 9090 }
     ready: /-/ready
     config: /config
   tempo:
     image: grafana/tempo:2.9.0
-    args: [-config.file=/config/tempo.yaml]
-    ports: {http: 3200, otlp-grpc: 4317, otlp-http: 4318}
+    args: [ -config.file=/config/tempo.yaml ]
+    ports: { http: 3200, otlp-grpc: 4317, otlp-http: 4318 }
     ready: /ready
     config: /config
   grafana:
     image: grafana/grafana:12.3.1
-    ports: {http: 3000}
+    ports: { http: 3000 }
     ready: /api/health
     config: /etc/grafana/provisioning/datasources

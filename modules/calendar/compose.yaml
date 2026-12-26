@@ -22,7 +22,7 @@ services:
 
   calendar-message-handler:
     image: distributed-programming-calendar:local
-    command: [message-handler]
+    command: [ message-handler ]
     environment:
       OTEL_TRACES_ENABLED: "true"
       OTEL_TRACES_SAMPLE_RATIO: "1"

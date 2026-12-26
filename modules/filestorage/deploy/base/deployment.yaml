@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: filestorage-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: filestorage-service
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: filestorage-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: filestorage-service
+    spec:
+      serviceAccountName: filestorage-service
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: app
+          image: distributed-programming-filestorage
+          imagePullPolicy: IfNotPresent
+          args: [ service ]
+          envFrom:
+            - configMapRef: { name: filestorage-config }
+            - secretRef: { name: filestorage-credentials }
+          ports:
+            - { name: http, containerPort: 8082 }
+            - { name: grpc, containerPort: 8081 }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }

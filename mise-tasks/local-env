@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-#MISE description="Manage infrastructure and all module Compose files"
+# MISE description="Manage infrastructure and all module Compose files"
 
 import argparse
 import os
 import re
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
+
 
 def local_hosts(root):
     catalogue = (root / "modules/appreg/config/apps.yaml").read_text()
     codes = re.findall(r"^\s+code:\s*([a-z][a-z0-9-]*)\s*$", catalogue, re.MULTILINE)
     return ["aura-platform.test", *(code + ".aura-platform.test" for code in codes)]
+
+
 HOSTS_MARKER = "# aura-platform local"
 
 
@@ -98,7 +101,8 @@ def main():
     if args.action == "install-hosts":
         install_hosts(root)
         return
-    modules = sorted(root.glob("modules/*/compose.yaml"), key=lambda path: (path.parent.name != "template", path.parent.name))
+    modules = sorted(root.glob("modules/*/compose.yaml"),
+                     key=lambda path: (path.parent.name != "template", path.parent.name))
     frontend_compose = root / "frontend" / "compose.yaml"
     env = dict(os.environ)
     env.setdefault("COMPOSE_PARALLEL_LIMIT", "2")
@@ -121,7 +125,8 @@ def main():
         if not 0 < port < 65536 or port in used_ports:
             sys.exit(f"Invalid or duplicate local port: {key}={port}")
         used_ports.add(port)
-    keys = [f"{path.parent.name.upper()}_{kind}_PORT" for path in modules for kind in ["GRPC", "HTTP", "MESSAGE_HANDLER"]]
+    keys = [f"{path.parent.name.upper()}_{kind}_PORT" for path in modules for kind in
+            ["GRPC", "HTTP", "MESSAGE_HANDLER"]]
     for key in keys:
         if key in env:
             port = int(env[key])
@@ -138,7 +143,8 @@ def main():
             env[key] = str(next_port)
             used_ports.add(next_port)
             next_port += 1
-    command = find_compose_command() + ["--project-name", env.get("LOCAL_ENV_PROJECT", "distributed-programming-local"), "--project-directory", str(root), "-f", str(root / "compose.yaml")]
+    command = find_compose_command() + ["--project-name", env.get("LOCAL_ENV_PROJECT", "distributed-programming-local"),
+                                        "--project-directory", str(root), "-f", str(root / "compose.yaml")]
     for path in modules:
         command.extend(["-f", str(path)])
     if frontend_compose.exists():
@@ -149,7 +155,8 @@ def main():
 
     if args.action == "up":
         if not args.infra_only:
-            architecture = subprocess.check_output(["docker", "info", "--format", "{{.Architecture}}"], env=env, text=True).strip()
+            architecture = subprocess.check_output(["docker", "info", "--format", "{{.Architecture}}"], env=env,
+                                                   text=True).strip()
             if not args.skip_hosts:
                 ensure_hosts(root)
             env["GOARCH"] = {"aarch64": "arm64", "x86_64": "amd64"}.get(architecture, architecture)
@@ -161,9 +168,11 @@ def main():
         for path in modules:
             init_sql = path.parent / "docker/mysql/init.sql"
             if init_sql.exists():
-                compose("exec", "-T", "mysql", "sh", "-c", 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --user=root', input=init_sql.read_text(), text=True)
+                compose("exec", "-T", "mysql", "sh", "-c", 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --user=root',
+                        input=init_sql.read_text(), text=True)
         if not args.infra_only:
-            compose("up", "--build", "--force-recreate", "--exit-code-from", "appreg-gateway-config", "appreg-gateway-config")
+            compose("up", "--build", "--force-recreate", "--exit-code-from", "appreg-gateway-config",
+                    "appreg-gateway-config")
             compose("up", "-d", "--build", "--wait")
             compose("up", "-d", "--no-deps", "--force-recreate", "--wait", "gateway")
             web_port = env.get("LOCAL_WEB_PORT", "80")
